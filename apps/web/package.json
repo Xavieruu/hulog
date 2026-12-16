@@ -1,0 +1,14 @@
+{
+  "name": "@hulog/web",
+  "private": true,
+  "dependencies": {
+    "next": "16",
+    "react": "19",
+    "react-dom": "19",
+    "@hulog/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "19",
+    "@types/react-dom": "19"
+  }
+}

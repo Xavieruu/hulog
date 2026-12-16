@@ -1,0 +1,8 @@
+{
+  "name": "@hulog/api",
+  "private": true,
+  "dependencies": {
+    "fastify": "5",
+    "@hulog/core": "workspace:*"
+  }
+}
