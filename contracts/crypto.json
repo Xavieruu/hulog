@@ -36,5 +36,15 @@
         "badTagSignature": "SHnPKAKjWMA15B-wwkKWuaCVQ4GEJzMC6r2JTjgSXuLwWsXorpw52LAfGnZtWHkiIZsgbYsBiI9pQ1F3BwCyAQ"
       }
     ]
-  }
+  },
+  "invalidPayloads": [
+    "{\"x\":1,\"x\":2}",
+    "{\"x\":1.0}",
+    "{\"x\":9007199254740993}",
+    "{\"x\":1e999}",
+    "{\"x\":[{\"0\":true}]}",
+    "{\"x\":[-9007199254740992]}",
+    "{\"x\":[0.5]}",
+    "{\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}"
+  ]
 }

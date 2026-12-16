@@ -12,8 +12,10 @@ Encode the following array as compact UTF-8 JSON for associated data.
 Keep baseHead as a decimal string. The payload is a compact UTF-8 JSON
 object without a BOM. Preserve member order, use unique named fields,
 use safe integers for numeric fields and decimal strings for amounts.
-Use JS JSON.stringify or Dart jsonEncode spelling. Avoid numeric member
-names that JS would reorder. Opening requires an identical round trip
+Use JS JSON.stringify or Dart jsonEncode spelling. Reject digit-only member names
+at any level to prevent JS reordering. Limit nesting to 32 containers
+including the root object. Numbers must use integer syntax and fit
+within -9007199254740991 through 9007199254740991. Opening requires an identical round trip
 through the decoder and encoder. Replay checks business rules separately.
 
 Encrypt the payload with libsodium XChaCha20-Poly1305-IETF in combined

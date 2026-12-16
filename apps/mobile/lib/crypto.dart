@@ -64,9 +64,29 @@ bool _valid(Header h) =>
     [h.epoch, h.policyVersion].every((i) => i >= 1 && i <= 2147483647) &&
     RegExp(r'^(0|[1-9][0-9]*)$').hasMatch(h.baseHead);
 
+final _numericKey = RegExp(r'^[0-9]+$');
+bool _validValue(Object? value, [int depth = 0]) {
+  if (value == null || value is String || value is bool) return true;
+  if (value is int) {
+    return value >= -9007199254740991 && value <= 9007199254740991;
+  }
+  if (depth >= 32) return false;
+  if (value is List) return value.every((item) => _validValue(item, depth + 1));
+  if (value is Map) {
+    return value.entries.every(
+      (entry) =>
+          entry.key is String &&
+          !_numericKey.hasMatch(entry.key) &&
+          _validValue(entry.value, depth + 1),
+    );
+  }
+  return false;
+}
+
 Future<Envelope> sealEvent(Event event, Keys keys) async {
   final h = event.header;
   if (!_valid(h)) throw ArgumentError('Invalid header');
+  if (!_validValue(event.payload)) throw ArgumentError('Invalid payload');
   final key = keys.signingKey;
   if (key == null) throw ArgumentError('Signing key required');
   final nonce = keys.sodium.randombytes.buf(24);
@@ -133,7 +153,9 @@ Future<Result<Event>> openEvent(Envelope box, Keys keys) async {
       additionalData: _bytes(_fields(h)),
     );
     final payload = jsonDecode(utf8.decode(bytes));
-    if (payload is Map<String, dynamic> && listEquals(bytes, _bytes(payload))) {
+    if (payload is Map<String, dynamic> &&
+        _validValue(payload) &&
+        listEquals(bytes, _bytes(payload))) {
       return Result.success((header: h, payload: payload));
     }
     return const Result.failure('INVALID_JSON');

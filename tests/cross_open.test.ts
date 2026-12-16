@@ -16,7 +16,7 @@ beforeAll(async () => {
   }
 })
 
-async function run(name: keyof typeof data) {
+async function run(name: 'cross_open') {
   const { nonce, ciphertext, signature, badTag, badTagSignature, wrongSigner } = data[name].vectors[1]!
   const box = { ...header, nonce, ciphertext, signature }
   const outcomes = []
@@ -55,13 +55,20 @@ test('JS produces exact Dart-readable bytes', () => {
 test('production sealing uses fresh nonces', async () => {
   const event = { header, payload: f.payload }
   const box = await sealEvent(event, keys)
+  expect(box).toEqual(fixture(s.from_string(JSON.stringify(event.payload)), s.from_base64(box.nonce)))
   expect(box.nonce).not.toBe((await sealEvent(event, keys)).nonce)
   expect(await openEvent(box, keys)).toEqual({ ok: true, value: event })
 })
 
 test('reject ambiguous authenticated payloads', async () => {
-  for (const bytes of [s.from_string('{"x":1,"x":2}'), Uint8Array.of(123,34,255,34,58,49,125)]) {
+  for (const bytes of [...data.invalidPayloads.map(raw => s.from_string(raw)), Uint8Array.of(123,34,255,34,58,49,125)]) {
     const box = fixture(bytes, s.randombytes_buf(24))
     expect(await openEvent(box, keys)).toEqual({ ok: false, error: 'INVALID_JSON' })
+  }
+})
+
+test('refuse unsafe nested values before sealing', async () => {
+  for (const raw of data.invalidPayloads.slice(2)) {
+    await expect(sealEvent({ header, payload: JSON.parse(raw) }, keys)).rejects.toThrow('Invalid payload')
   }
 })

@@ -113,16 +113,26 @@ void main() {
   test('production sealing uses fresh nonces', () async {
     final Event event = (header: header, payload: f['payload']);
     final box = await sealEvent(event, keys);
+    expect(
+      box,
+      fixture(utf8.encode(jsonEncode(event.payload)), decode(box.nonce)),
+    );
     expect(box.nonce, isNot((await sealEvent(event, keys)).nonce));
     expect((await openEvent(box, keys)).value?.payload, event.payload);
   });
   test('reject ambiguous authenticated payloads', () async {
     for (final bytes in [
-      utf8.encode('{"x":1,"x":2}'),
+      for (final raw in data['invalidPayloads']) utf8.encode(raw),
       Uint8List.fromList([123, 34, 255, 34, 58, 49, 125]),
     ]) {
       final box = fixture(bytes, keys.sodium.randombytes.buf(24));
       expect((await openEvent(box, keys)).error, 'INVALID_JSON');
+    }
+  });
+  test('refuse unsafe nested values before sealing', () async {
+    for (final raw in data['invalidPayloads'].skip(1)) {
+      final Event event = (header: header, payload: jsonDecode(raw));
+      await expectLater(sealEvent(event, keys), throwsArgumentError);
     }
   });
 }
