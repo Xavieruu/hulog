@@ -28,3 +28,39 @@ Direct external npm package manifests declared MIT except TypeScript (Apache-2.0
 
 - pnpm-lock.yaml `940FBCEC5149CF28D8FC57FEE4C22FEA28658F667C20FAC6B59656EA97B816A7`
 - apps/mobile/pubspec.lock `57695CA2AA9DD934621CE6601EEB9DD85208B9B25CF8F7D42D9DE7791BE284B6`
+
+## Tracked Flutter scaffold files
+
+Clean Linux and Windows CI runs are deferred to T05. T01 has no CI configuration and was checked locally on Windows.
+
+Output of `git ls-files apps/mobile` at T01
+
+```text
+apps/mobile/.gitignore
+apps/mobile/.metadata
+apps/mobile/README.md
+apps/mobile/analysis_options.yaml
+apps/mobile/android/.gitignore
+apps/mobile/android/app/build.gradle.kts
+apps/mobile/android/app/src/debug/AndroidManifest.xml
+apps/mobile/android/app/src/main/AndroidManifest.xml
+apps/mobile/android/app/src/main/kotlin/app/hulog/hulog/MainActivity.kt
+apps/mobile/android/app/src/main/res/drawable-v21/launch_background.xml
+apps/mobile/android/app/src/main/res/drawable/launch_background.xml
+apps/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+apps/mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+apps/mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+apps/mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+apps/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+apps/mobile/android/app/src/main/res/values-night/styles.xml
+apps/mobile/android/app/src/main/res/values/styles.xml
+apps/mobile/android/app/src/profile/AndroidManifest.xml
+apps/mobile/android/build.gradle.kts
+apps/mobile/android/gradle.properties
+apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
+apps/mobile/android/settings.gradle.kts
+apps/mobile/lib/main.dart
+apps/mobile/lib/models.dart
+apps/mobile/pubspec.lock
+apps/mobile/pubspec.yaml
+```
