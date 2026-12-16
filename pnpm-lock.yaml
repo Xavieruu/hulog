@@ -14,6 +14,9 @@ importers:
       ajv:
         specifier: '8'
         version: 8.20.0
+      libsodium-wrappers:
+        specifier: ^0.8.4
+        version: 0.8.4
       turbo:
         specifier: '2'
         version: 2.11.15
@@ -55,7 +58,11 @@ importers:
         specifier: '19'
         version: 19.3.0(@types/react@19.3.4)
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      libsodium-wrappers:
+        specifier: ^0.8.4
+        version: 0.8.4
 
 packages:
 
@@ -684,6 +691,12 @@ packages:
 
   json-schema-traverse@1.0.0:
     resolution: {integrity: sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug==}
+
+  libsodium-wrappers@0.8.4:
+    resolution: {integrity: sha512-mu8aAWucZjTB5O/BtGXtW4e1agy7uHxNYG7zPthmmD1jU43LCDmSWZLN4JhflbdPXj3yDO4lxM1O9hLDgIOXDw==}
+
+  libsodium@0.8.4:
+    resolution: {integrity: sha512-lMcYaRi0zcs7tarATsQUYC7rstliIXZuoq0c6zXSgNtSNtdvBgkSegjWhpMJAXzKX3SUSwIp7+zEsob+j3LuRw==}
 
   light-my-request@6.8.4:
     resolution: {integrity: sha512-As7TK6TLedSWqXyRhISJw2BHXYFsxI7CzmuX2nyJYsh3S7GRoVg/zXpAMbl4SY3Masq8wE/Y0n7a5SSpiNqFAQ==}
@@ -1527,6 +1540,12 @@ snapshots:
       dequal: 2.0.3
 
   json-schema-traverse@1.0.0: {}
+
+  libsodium-wrappers@0.8.4:
+    dependencies:
+      libsodium: 0.8.4
+
+  libsodium@0.8.4: {}
 
   light-my-request@6.8.4:
     dependencies:

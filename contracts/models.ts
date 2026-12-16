@@ -3,7 +3,7 @@ export type Decimal = string
 export type UtcMillis = string
 export type Result<T> = { ok: true; value: T } | {
   ok: false
-  error: 'INVALID_JSON' | 'INVALID_INTEGER' | 'INVALID_UTF8' | 'NONCANONICAL' | 'INVALID_ENVELOPE'
+  error: 'INVALID_JSON' | 'INVALID_INTEGER' | 'INVALID_UTF8' | 'NONCANONICAL' | 'INVALID_ENVELOPE' | 'BAD_TAG' | 'BAD_SIGNATURE'
 }
 
 export interface Envelope {

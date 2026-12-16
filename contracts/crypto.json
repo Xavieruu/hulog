@@ -1,0 +1,40 @@
+{
+  "cross_open": {
+    "spaceKey": "Ee-3EXyzzBGtYxl82CGGBMGiSTO3tHFO-KVHKhZ3BqI",
+    "seed": "fr4Xn3GIfWbpCYgxL4ClQ8HsaTDhD5NGL6V3hKn9OXs",
+    "verifyKey": "1XQFu04pNBpUTLil8y33pGWxWC_BSyxS-wUlcvpCy8U",
+    "header": {
+      "version": 1,
+      "space": "00000000-0000-4000-8000-000000000001",
+      "event": "00000000-0000-4000-8000-000000000002",
+      "device": "00000000-0000-4000-8000-000000000003",
+      "actor": "00000000-0000-4000-8000-000000000004",
+      "epoch": 1,
+      "policyVersion": 1,
+      "baseHead": "0"
+    },
+    "payload": {
+      "type": "deposit",
+      "amountMinor": "50000",
+      "note": "₱500"
+    },
+    "vectors": [
+      {
+        "nonce": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB",
+        "ciphertext": "8z3jvQuQXiy7K1Tr_gEpIsvg7RmOOSBC3vLW0ww1V7mWInlfuIcMykkX6iBX_TvNFMv2gxKFltZNu4yEaBO3J_CJp6vV8MjL",
+        "signature": "hQEJ13zikeFAJrEbo9OgOWf4iYHdQP55U-mXnxw6Dr_aiGsr-UvfwofE3q-HLUCZ4LTuJ4V8fXPbULrMzjp4Dg",
+        "wrongSigner": "Ia-sQ8H7QkEe8ekaPI7Yq084sYP4CGAeJivo3sE4VVYHStzxdG3ZEsroqUvJS2Qwi3CtgDmFu0QtHyq7YDeTAQ",
+        "badTag": "8z3jvQuQXiy7K1Tr_gEpIsvg7RmOOSBC3vLW0ww1V7mWInlfuIcMykkX6iBX_TvNFMv2gxKFltZNu4yEaBO3J_CJp6vV8MjK",
+        "badTagSignature": "z5w1FXXKd7RwqvcOjxGsR3TU7EUmP_em3zP6kYITsbpanQv5_Pb9vE750wCWQsYiaHIY-3enDXMSmiI3JCtIAg"
+      },
+      {
+        "nonce": "AgICAgICAgICAgICAgICAgICAgICAgIC",
+        "ciphertext": "JBpC37IyKx9UiKeSupun7KOxESeWui9lihM2GILhcIjs9I5t-F8ZDjYNNwS-xg4uXprcFGXEiUu67U38RnGtreAYbBK8ym9F",
+        "signature": "x6z6JRzNOdjFlV8kwrWoWZoFm9H2nY8xgsJu7tdmVL4sSX_i1ZNJLRy5fbCtEPtjl13mYQz0GtEPpAf7kK8mDQ",
+        "wrongSigner": "DwMiKUYobw1-C69KvbDeNNnxT3pDp9wvCuE1lzo5d2E6Y8WJmXbu3k_5KYhMVEohi-JYlEXIqRJ_4BS836NyBg",
+        "badTag": "JBpC37IyKx9UiKeSupun7KOxESeWui9lihM2GILhcIjs9I5t-F8ZDjYNNwS-xg4uXprcFGXEiUu67U38RnGtreAYbBK8ym9E",
+        "badTagSignature": "SHnPKAKjWMA15B-wwkKWuaCVQ4GEJzMC6r2JTjgSXuLwWsXorpw52LAfGnZtWHkiIZsgbYsBiI9pQ1F3BwCyAQ"
+      }
+    ]
+  }
+}
