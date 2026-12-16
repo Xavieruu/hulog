@@ -18,15 +18,15 @@ export function decodeEvent(raw: string): Result<Envelope> {
   } catch {
     return { ok: false, error: 'INVALID_JSON' }
   }
+  if (!valid(value)) {
+    const integer = valid.errors?.some(e => e.instancePath === '/baseHead')
+    return { ok: false, error: integer ? 'INVALID_INTEGER' : 'INVALID_ENVELOPE' }
+  }
   // The v1 schema is flat and every legal string contains only ASCII word
   // characters or hyphens. Compare its compact spelling to catch duplicates,
   // escaped keys and rounded numeric literals before signing.
   if (JSON.stringify(value) !== raw.replace(/[ \t\n\r]/g, '')) {
     return { ok: false, error: 'NONCANONICAL' }
-  }
-  if (!valid(value)) {
-    const integer = valid.errors?.some(e => e.instancePath === '/baseHead')
-    return { ok: false, error: integer ? 'INVALID_INTEGER' : 'INVALID_ENVELOPE' }
   }
   return { ok: true, value }
 }
