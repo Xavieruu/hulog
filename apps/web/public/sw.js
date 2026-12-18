@@ -1,5 +1,5 @@
 // Only the anonymous public document and its build assets may enter this cache.
-const cacheName = 'hulog-shell-v1'
+const cacheName = 'hulog-shell-v2'
 const anonymous = { credentials: 'omit', cache: 'reload', redirect: 'error' }
 
 async function installShell() {

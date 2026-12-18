@@ -1,4 +1,8 @@
 'use client'
+import { Deposit } from './deposit'
+import type { Entry } from '../../../contracts/models'
+import type { PersonalJar } from './guest'
+import { readDrafts } from './vault'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import {
   ArrowLeft,
@@ -23,6 +27,12 @@ import {
   type Vault,
 } from './vault'
 
+function dayLabel(day: string) {
+  return new Date(day + 'T00:00:00+08:00').toLocaleDateString('en-PH', {
+    timeZone: 'Asia/Manila',
+    dateStyle: 'medium',
+  })
+}
 const symbols = [ShieldCheck, Plane, Smartphone, Heart, Gift, PiggyBank]
 type Step = 'welcome' | 'setup' | 'jar' | 'home'
 type Props = {
@@ -35,6 +45,13 @@ type Props = {
 }
 
 export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
+  const [entries, setEntries] = useState<Entry[]>([])
+  const [dest, select] = useState<PersonalJar>()
+  const balance = (j: PersonalJar) =>
+    sumMinor([
+      j.opening,
+      ...entries.filter((e) => e.jarId === j.id).map((e) => Number(e.amountMinor)),
+    ])
   const [step, setStep] = useState<Step>('welcome')
   const [ctx, setCtx] = useState<Vault>()
   const [guest, setGuest] = useState<Guest>()
@@ -55,6 +72,8 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
       }
       handle = db
       const existing = await readProfile(db)
+      const rows = await readDrafts(db)
+      if (!ended) setEntries(rows.sort((a, b) => Number(b.recordedAt) - Number(a.recordedAt)))
       if (ended) return
       if (existing) {
         setGuest(existing)
@@ -106,7 +125,7 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
           field('deadline'),
         )
         next = { ...guest, jars: [...guest.jars, jar] }
-        sumMinor(next.jars.map((j) => j.opening))
+        sumMinor(next.jars.map(balance))
       }
       await saveProfile(ctx, next)
       setGuest(next)
@@ -150,7 +169,7 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
     </p>
   )
   if (step === 'home' && guest) {
-    const total = sumMinor(guest.jars.map((j) => j.opening))
+    const total = sumMinor(guest.jars.map(balance))
     return (
       <main className="personal">
         <div className="tools">
@@ -202,24 +221,66 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
                   </i>
                   <h2>{j.name}</h2>
                 </div>
-                <b>{show(j.opening)}</b>
+                <b>{show(balance(j))}</b>
                 {j.goal > 0 ? (
                   <>
-                    <progress
-                      aria-label={j.name + ' progress'}
-                      max={j.goal}
-                      value={Math.min(j.goal, j.opening)}
-                    />
+                    {!hidden && (
+                      <progress
+                        aria-label={j.name + ' progress'}
+                        max={j.goal}
+                        value={Math.min(j.goal, balance(j))}
+                      />
+                    )}
                     <small>Goal {show(j.goal)}</small>
                   </>
                 ) : (
                   <small>Open-ended</small>
                 )}
-                {j.deadline && <small>Target date · {j.deadline}</small>}
+                {j.deadline && <small>Target date · {dayLabel(j.deadline)}</small>}
+                <button className="primary" onClick={() => select(j)}>
+                  Maghulog
+                </button>
+                <details>
+                  <summary>Activity</summary>
+                  {entries
+                    .filter((e) => e.jarId === j.id)
+                    .map((e) => (
+                      <p key={e.id}>
+                        +{show(Number(e.amountMinor))}
+                        <small>
+                          {new Date(Number(e.effectiveAt)).toLocaleDateString('en-PH', {
+                            timeZone: 'Asia/Manila',
+                            dateStyle: 'medium',
+                          })}
+                        </small>
+                        {e.note && <small>{e.note}</small>}
+                        {e.reference && <small>Ref · {e.reference}</small>}
+                      </p>
+                    ))}
+                  <p>
+                    Opening balance · {show(j.opening)}
+                    <small>{dayLabel(j.opened)}</small>
+                  </p>
+                </details>
               </section>
             )
           })}
         </div>
+        {dest && (
+          <Deposit
+            ctx={ctx}
+            guest={guest}
+            jar={dest}
+            entries={entries}
+            total={total}
+            close={() => select(undefined)}
+            onPresets={setGuest}
+            onSave={(entry) => {
+              setEntries([entry, ...entries])
+              select(undefined)
+            }}
+          />
+        )}
       </main>
     )
   }

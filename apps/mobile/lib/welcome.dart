@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'deposit.dart';
+import 'models.dart' show Entry;
 import 'guest.dart';
 import 'money.dart';
 import 'vault.dart';
@@ -35,6 +37,39 @@ class Welcome extends StatefulWidget {
 
 class _WelcomeState extends State<Welcome> {
   Vault? vault;
+  List<Entry> entries = [];
+  int balance(JarData jar) => sumMinor([
+    jar.opening,
+    for (final e in entries)
+      if (e.jarId == jar.id) int.parse(e.amountMinor),
+  ]);
+  Future<void> deposit(JarData jar) async {
+    final body = Deposit(
+      guest: guest!,
+      jar: jar,
+      vault: vault!,
+      entries: entries,
+      total: sumMinor(guest!.jars.map(balance)),
+    );
+    final result = MediaQuery.sizeOf(context).width < 720
+        ? await showModalBottomSheet<Entry>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            isDismissible: false,
+            enableDrag: false,
+            builder: (_) => body,
+          )
+        : await showDialog<Entry>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => Dialog(child: SizedBox(width: 440, child: body)),
+          );
+    if (mounted && result != null) {
+      setState(() => entries.insert(0, result));
+    }
+  }
+
   Guest? guest;
   bool busy = false;
   late bool hidden = widget.prefs?.getBool('hidden') ?? false;
@@ -61,6 +96,10 @@ class _WelcomeState extends State<Welcome> {
       }
       vault = db;
       final saved = await db.readProfile();
+      entries = await db.readDrafts();
+      entries.sort(
+        (a, b) => int.parse(b.recordedAt).compareTo(int.parse(a.recordedAt)),
+      );
       if (mounted) {
         setState(() {
           guest = saved;
@@ -120,7 +159,7 @@ class _WelcomeState extends State<Welcome> {
                 ),
               ],
             );
-      sumMinor(next.jars.map((j) => j.opening));
+      sumMinor(next.jars.map(balance));
       await vault!.saveProfile(next);
       if (!mounted) return;
       guest = next;
@@ -205,9 +244,12 @@ class _WelcomeState extends State<Welcome> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: colors.outlineVariant),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
       ),
     );
     return PopScope(
@@ -306,7 +348,7 @@ class _WelcomeState extends State<Welcome> {
                           ],
                         ),
                         Text(
-                          show(sumMinor(g.jars.map((j) => j.opening))),
+                          show(sumMinor(g.jars.map(balance))),
                           style: text.headlineLarge,
                         ),
                       ], tint: true),
@@ -333,17 +375,57 @@ class _WelcomeState extends State<Welcome> {
                       for (final j in g.jars) ...[
                         panel([
                           Text(j.name, style: text.titleMedium),
-                          Text(show(j.opening), style: text.headlineMedium),
+                          Text(show(balance(j)), style: text.headlineMedium),
                           if (j.goal > 0) ...[
                             _gap,
-                            LinearProgressIndicator(
-                              value: (j.opening / j.goal).clamp(0, 1),
-                            ),
+                            if (!hidden)
+                              LinearProgressIndicator(
+                                value: (balance(j) / j.goal).clamp(0, 1),
+                              ),
                             Text('Goal ${show(j.goal)}'),
                           ] else
                             const Text('Open-ended'),
                           if (j.deadline.isNotEmpty)
                             Text('Target date · ${j.deadline}'),
+                          _gap,
+                          FilledButton(
+                            onPressed: () => deposit(j),
+                            child: const Text('Maghulog'),
+                          ),
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            title: const Text('Activity'),
+                            children: [
+                              for (final e in entries)
+                                if (e.jarId == j.id)
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text(
+                                      '+${show(int.parse(e.amountMinor))}',
+                                    ),
+                                    subtitle: Text(
+                                      [
+                                        manilaDay(
+                                          DateTime.fromMillisecondsSinceEpoch(
+                                            int.parse(e.effectiveAt),
+                                          ),
+                                        ),
+                                        if (e.note?.isNotEmpty ?? false)
+                                          e.note!,
+                                        if (e.reference?.isNotEmpty ?? false)
+                                          'Ref · ${e.reference}',
+                                      ].join('\n'),
+                                    ),
+                                  ),
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(
+                                  'Opening balance · ${show(j.opening)}',
+                                ),
+                                subtitle: Text(j.opened),
+                              ),
+                            ],
+                          ),
                         ]),
                         _gap,
                       ],
