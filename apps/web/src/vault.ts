@@ -1,0 +1,119 @@
+import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import type { Entry, UUID } from '../../../contracts/models'
+
+type Sealed = { iv: Uint8Array<ArrayBuffer>; body: ArrayBuffer }
+interface Schema extends DBSchema {
+  meta: { key: 'key' | 'check'; value: CryptoKey | Sealed }
+  drafts: { key: UUID; value: Sealed }
+  pending: { key: UUID; value: true }
+}
+type Vault = { db: IDBPDatabase<Schema>; key: CryptoKey }
+type SaveResult = { ok: true; value: UUID } | { ok: false; error: 'QUOTA' | 'WRITE_FAILED' }
+const encoder = new TextEncoder()
+
+function params(label: string, iv: Sealed['iv']) {
+  return { name: 'AES-GCM', iv, additionalData: encoder.encode('hulog:guest:v1:' + label) }
+}
+
+async function seal(key: CryptoKey, label: string, text: string): Promise<Sealed> {
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const body = await crypto.subtle.encrypt(params(label, iv), key, encoder.encode(text))
+  return { iv, body }
+}
+
+async function unseal(key: CryptoKey, label: string, record: Sealed) {
+  const bytes = await crypto.subtle.decrypt(params(label, record.iv), key, record.body)
+  return new TextDecoder().decode(bytes)
+}
+
+// Call from guest setup after explaining device-local storage to the user.
+export async function requestGuestPersistence(): Promise<boolean> {
+  try {
+    return await navigator.storage.persist()
+  } catch {
+    return false
+  }
+}
+
+export async function openGuestVault(): Promise<Vault> {
+  const db = await openDB<Schema>('hulog-guest', 1, {
+    upgrade(db) {
+      db.createObjectStore('meta')
+      db.createObjectStore('drafts')
+      db.createObjectStore('pending')
+    },
+  })
+  try {
+    // Perform crypto outside the transaction. Competing tabs serialize at the read.
+    const candidate = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
+      'encrypt',
+      'decrypt',
+    ])
+    const proof = await seal(candidate, 'check', 'guest')
+    const tx = db.transaction(['meta', 'drafts', 'pending'], 'readwrite', { durability: 'strict' })
+    const meta = tx.objectStore('meta')
+    const [stored, check, drafts, pending] = await Promise.all([
+      meta.get('key'),
+      meta.get('check'),
+      tx.objectStore('drafts').count(),
+      tx.objectStore('pending').count(),
+    ])
+    if (!stored && !check && !drafts && !pending) {
+      await Promise.all([meta.add(candidate, 'key'), meta.add(proof, 'check'), tx.done])
+      return { db, key: candidate }
+    }
+    await tx.done
+    if (
+      !stored ||
+      !('extractable' in stored) ||
+      stored.extractable ||
+      !check ||
+      !('body' in check) ||
+      (await unseal(stored, 'check', check)) !== 'guest'
+    ) {
+      throw new Error('LOCKED')
+    }
+    return { db, key: stored }
+  } catch (error) {
+    db.close()
+    if (error instanceof DOMException && error.name === 'QuotaExceededError') throw error
+    throw new Error('LOCKED')
+  }
+}
+
+export async function commitDraft(ctx: Vault, draft: Entry): Promise<SaveResult> {
+  try {
+    const id = draft.id
+    const record = await seal(ctx.key, 'draft:' + id, JSON.stringify(draft))
+    const tx = ctx.db.transaction(['drafts', 'pending'], 'readwrite', { durability: 'strict' })
+    try {
+      await tx.objectStore('drafts').add(record, id)
+      await tx.objectStore('pending').add(true, id)
+      await tx.done
+    } catch (error) {
+      try {
+        tx.abort()
+      } catch {
+        /* already aborted */
+      }
+      await tx.done.catch(() => {})
+      throw error
+    }
+    return { ok: true, value: id }
+  } catch (error) {
+    const quota = error instanceof DOMException && error.name === 'QuotaExceededError'
+    return { ok: false, error: quota ? 'QUOTA' : 'WRITE_FAILED' }
+  }
+}
+
+export async function readDrafts(ctx: Vault): Promise<Entry[]> {
+  const rows: Entry[] = []
+  const tx = ctx.db.transaction('drafts')
+  const [ids, records] = await Promise.all([tx.store.getAllKeys(), tx.store.getAll()])
+  for (const [i, record] of records.entries()) {
+    const entry: Entry = JSON.parse(await unseal(ctx.key, 'draft:' + ids[i], record))
+    if (entry.id !== ids[i]) throw new Error('LOCKED')
+    rows.push(entry)
+  }
+  return rows
+}

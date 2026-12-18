@@ -90,6 +90,11 @@ export function Shell({ ctx }: { ctx: Context }) {
   const [ready, setReady] = useState(false)
   const [hidden, hide] = useState(false)
   useEffect(() => {
+    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        console.warn('Offline shell unavailable')
+      })
+    }
     const query = window.matchMedia?.('(prefers-color-scheme: dark)')
     const update = () => setDark(!!query?.matches)
     update()
