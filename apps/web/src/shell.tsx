@@ -22,15 +22,18 @@ import { tokens } from './tokens'
 export type Context = { route: string; preview: boolean }
 const tabs = ['Home', 'Spaces', 'Stats', 'Me']
 const icons = [House, Layers, ChartNoAxesColumn, UserRound]
-const jars = [
-  {
-    id: 'jar/emergency',
-    name: 'Emergency fund',
-    goal: 25000,
-    icon: ShieldCheck,
-  },
-  { id: 'jar/travel', name: 'Japan trip', goal: 20000, icon: Plane },
-]
+const jars =
+  process.env.NODE_ENV === 'production'
+    ? []
+    : [
+        {
+          id: 'jar/emergency',
+          name: 'Emergency fund',
+          goal: 25000,
+          icon: ShieldCheck,
+        },
+        { id: 'jar/travel', name: 'Japan trip', goal: 20000, icon: Plane },
+      ]
 const routes = [
   '',
   'welcome',
