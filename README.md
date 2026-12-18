@@ -4,7 +4,7 @@
 
 Hulog is a personal and shared savings tracker for Philippine pesos. Record money you set aside, see who contributed and follow progress toward a goal. Hulog does not hold or transfer money.
 
-**Current milestone** · [Phase 1 design review](docs/phases/phase-1/README.md). Try the Welcome, Home, Ipon Jar and Maghulog previews using sample data. The [Phase 0 protocol](docs/phases/phase-0/README.md) is on main.
+**Current milestone** · [Phase 2 offline personal savings](docs/phases/phase-2/README.md). Create a guest profile and Ipon Jars, then record contributions on this device. Open the root page for real local data. The development-only `/home` preview uses sample records.
 
 ## Roadmap
 
@@ -12,8 +12,8 @@ Hulog is a personal and shared savings tracker for Philippine pesos. Record mone
 | --- | --- | --- | --- |
 | [Phase 0](docs/phases/phase-0/README.md) | Interoperability | 1–3 | Host prototype verified |
 | [Phase 1](docs/phases/phase-1/README.md) | Design system and navigation | 4–5 | Design review |
-| [Phase 2](docs/phases/phase-2/README.md) | Offline personal savings | 6–9 | Amount parsing and draft storage implemented |
-| [Phase 3](docs/phases/phase-3/README.md) | Accounts and encrypted sync | 10–15 | Planned |
+| [Phase 2](docs/phases/phase-2/README.md) | Offline personal savings | 6–9 | Offline flow verified locally |
+| [Phase 3](docs/phases/phase-3/README.md) | Accounts and encrypted sync | 10–15 | Next |
 | [Phase 4](docs/phases/phase-4/README.md) | Shared spaces | 16–18 | Planned |
 | [Phase 5](docs/phases/phase-5/README.md) | Withdrawals and corrections | 19–21 | Planned |
 | [Phase 6](docs/phases/phase-6/README.md) | Dashboards and reports | 22–24 | Planned |
