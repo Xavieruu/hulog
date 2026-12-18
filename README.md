@@ -4,14 +4,14 @@
 
 Hulog is a personal and shared savings tracker for Philippine pesos. Record money you set aside, see who contributed and follow progress toward a goal. Hulog does not hold or transfer money.
 
-**Current milestone** · [Phase 0](docs/phases/phase-0/README.md) passed 25 TypeScript and 9 Flutter host tests. The [prototype source](https://github.com/Xavieruu/hulog/tree/phase-0) is on `phase-0`. The user interface starts in Phase 1.
+**Current milestone** · [Phase 1 design review](docs/phases/phase-1/README.md). Try the Welcome, Home, Ipon Jar and Maghulog previews using sample data. The [Phase 0 protocol](docs/phases/phase-0/README.md) is on main.
 
 ## Roadmap
 
 | Milestone | Focus | Tasks | Status |
 | --- | --- | --- | --- |
 | [Phase 0](docs/phases/phase-0/README.md) | Interoperability | 1–3 | Host prototype verified |
-| [Phase 1](docs/phases/phase-1/README.md) | Design system and navigation | 4–5 | Next |
+| [Phase 1](docs/phases/phase-1/README.md) | Design system and navigation | 4–5 | Design review |
 | [Phase 2](docs/phases/phase-2/README.md) | Offline personal savings | 6–9 | Planned |
 | [Phase 3](docs/phases/phase-3/README.md) | Accounts and encrypted sync | 10–15 | Planned |
 | [Phase 4](docs/phases/phase-4/README.md) | Shared spaces | 16–18 | Planned |
