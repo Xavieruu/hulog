@@ -68,10 +68,10 @@ function Artwork() {
       <rect x="61" y="74" width="98" height="12" rx="6" fill="var(--surface)" />
       <path d="M87 74h46M67 141v-20q0-9 7-13M31 95v18m-9-9h18m144-62v22m-11-11h22M71 35l-9-7m86 9 9-7M80 54l-8-2m68 2 8-2" />
       <g transform="rotate(-14 110 35)">
-        <circle cx="110" cy="35" r="24" fill="var(--accent)" />
+        <circle cx="110" cy="35" r="24" fill="var(--primary)" />
         <path
           d="M102 24v22m16-22v22m-16-11h16"
-          stroke="var(--bg)"
+          stroke="var(--onPrimary)"
           strokeWidth="5"
         />
       </g>

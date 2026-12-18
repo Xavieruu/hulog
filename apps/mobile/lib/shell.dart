@@ -59,6 +59,9 @@ ThemeData theme(bool night) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        backgroundColor: c.primary,
+        foregroundColor: c.onPrimary,
+        side: BorderSide(color: c.accent),
         minimumSize: const Size(0, 50),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -183,8 +186,8 @@ class _PreviewState extends State<_Preview> {
       children: [
         CircleAvatar(
           radius: 16,
-          backgroundColor: c.accent,
-          foregroundColor: c.bg,
+          backgroundColor: c.primary,
+          foregroundColor: c.onPrimary,
           child: const Text('H', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
         const SizedBox(width: 8),
@@ -208,7 +211,12 @@ class _PreviewState extends State<_Preview> {
                     const SizedBox(height: 32),
                     CustomPaint(
                       size: const Size(180, 180),
-                      painter: _JarArt(c.accent, c.soft, c.bg),
+                      painter: _JarArt(
+                        c.accent,
+                        c.soft,
+                        c.onPrimary,
+                        c.primary,
+                      ),
                     ),
                     gap,
                     Text(
@@ -682,8 +690,8 @@ class _DepositState extends State<_Deposit> {
 }
 
 class _JarArt extends CustomPainter {
-  final Color stroke, fill, base;
-  _JarArt(this.stroke, this.fill, this.base);
+  final Color stroke, fill, base, coin;
+  _JarArt(this.stroke, this.fill, this.base, this.coin);
   @override
   void paint(Canvas canvas, Size size) {
     final pen = Paint()
@@ -706,7 +714,8 @@ class _JarArt extends CustomPainter {
     ]) {
       canvas.drawCircle(center, 15, pen);
     }
-    canvas.drawCircle(const Offset(90, 34), 23, brush..color = stroke);
+    canvas.drawCircle(const Offset(90, 34), 23, brush..color = coin);
+    canvas.drawCircle(const Offset(90, 34), 23, pen);
     canvas.drawLine(const Offset(52, 38), const Offset(43, 32), pen);
     canvas.drawLine(const Offset(128, 38), const Offset(137, 32), pen);
     pen

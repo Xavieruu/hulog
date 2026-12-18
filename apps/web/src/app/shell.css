@@ -128,13 +128,13 @@ i,
 }
 .brand i {
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--primary);
+  color: var(--onPrimary);
   font: 800 1.25rem Inter;
   width: 2rem;
   height: 2rem;
   letter-spacing: 0;
-  outline: 1px solid var(--bg);
+  outline: 1px solid var(--onPrimary);
   outline-offset: -4px;
 }
 .welcome {
@@ -160,15 +160,16 @@ i,
   line-height: 1.65;
 }
 .primary {
-  color: var(--bg);
-  background: var(--accent);
+  color: var(--onPrimary);
+  background: var(--primary);
+  border: 1px solid var(--accent);
   padding: 0.85rem 1.5rem;
   font-weight: 625;
   width: 100%;
 }
 .primary:hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--primary);
+  color: var(--onPrimary);
   filter: brightness(0.9);
 }
 .frame {
