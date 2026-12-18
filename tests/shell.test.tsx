@@ -51,9 +51,9 @@ test('stack, confirm, restore focus and update balance', async () => {
   tap('Hide amounts')
   expect(screen.queryByText('₱25,100')).toBeNull()
 })
-test('welcome and theme override', async () => {
-  render(<Shell ctx={{ ...home, route: '' }} />)
-  fireEvent.click(await screen.findByText('Get started'))
+test('preview theme override', async () => {
+  render(<Shell ctx={home} />)
+  await screen.findByText('Personal balance')
   tap('Me')
   tap('Dark')
   expect(localStorage.getItem('theme')).toBe('dark')

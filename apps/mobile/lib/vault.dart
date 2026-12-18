@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import 'models.dart';
+import 'guest.dart';
 import 'result.dart';
 
 // Serialize first use so concurrent callers never replace each other's key.
@@ -42,12 +43,16 @@ Future<Vault> openGuestVault() async {
 class Vault extends GeneratedDatabase {
   Vault._(super.executor);
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
   @override
   Iterable<TableInfo> get allTables => const [];
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (_, from, to) async {
+      if (from < 2) await _createProfile();
+    },
     onCreate: (_) async {
+      await _createProfile();
       await customStatement(
         'CREATE TABLE drafts(id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)',
       );
@@ -55,6 +60,22 @@ class Vault extends GeneratedDatabase {
         'CREATE TABLE pending(id TEXT PRIMARY KEY NOT NULL REFERENCES drafts(id))',
       );
     },
+  );
+
+  Future<void> _createProfile() => customStatement(
+    'CREATE TABLE profile(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)',
+  );
+  Future<Guest?> readProfile() async {
+    final row = await customSelect('SELECT body FROM profile')
+        .getSingleOrNull();
+    return row == null
+        ? null
+        : Guest.fromJson(jsonDecode(row.read<String>('body')));
+  }
+
+  Future<void> saveProfile(Guest guest) => customStatement(
+    'INSERT OR REPLACE INTO profile VALUES (1, ?)',
+    [jsonEncode(guest)],
   );
 
   static Future<Vault> open(File file, String key) async {

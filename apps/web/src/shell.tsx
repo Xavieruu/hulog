@@ -1,4 +1,5 @@
 'use client'
+import { Welcome } from './welcome'
 import { useEffect, useState, useRef, type CSSProperties } from 'react'
 import {
   House,
@@ -121,9 +122,24 @@ export function Shell({ ctx }: { ctx: Context }) {
   return (
     <div className="shell" style={{ ...style, colorScheme: mode }}>
       {ready &&
-        (process.env.NODE_ENV !== 'production' &&
-        ctx.preview &&
-        routes.includes(ctx.route) ? (
+        (ctx.route === '' || ctx.route === 'welcome' ? (
+          <Welcome
+            brand={<Brand />}
+            art={<Artwork />}
+            hidden={hidden}
+            toggle={() => {
+              hide(!hidden)
+              save('hidden', String(!hidden))
+            }}
+            theme={theme}
+            change={(v) => {
+              setTheme(v)
+              save('theme', v)
+            }}
+          />
+        ) : process.env.NODE_ENV !== 'production' &&
+          ctx.preview &&
+          routes.includes(ctx.route) ? (
           <Preview
             key={ctx.route}
             route={ctx.route}
@@ -198,22 +214,6 @@ function Preview({
     setEntries([[dest, sum, 'Just now'], ...entries])
     close()
   }
-  if (!page || page === 'welcome')
-    return (
-      <main className="welcome">
-        <Brand />
-        <Artwork />
-        <h1>One hulog at a time.</h1>
-        <p>
-          Track your savings in Ipon Jars and see how close you are to each
-          goal.
-        </p>
-        <button className="primary" onClick={() => go('home')}>
-          Get started
-        </button>
-        <small>Preview with sample data</small>
-      </main>
-    )
   const title =
     jars[index]?.name ??
     tabs.find((t) => t.toLowerCase() === page) ??
@@ -435,7 +435,9 @@ function Preview({
         </label>
         <strong aria-live="polite">{cash(sum)}</strong>
         {isLarge(sum * 100) && (
-          <p role="status">Large contribution. Check the amount before confirming.</p>
+          <p role="status">
+            Large contribution. Check the amount before confirming.
+          </p>
         )}
         <div className="choices">
           {[20, 50, 100, 200, 500, 1000].map((v) => (

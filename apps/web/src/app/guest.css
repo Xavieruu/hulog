@@ -1,0 +1,141 @@
+.personal {
+  max-width: 56rem;
+  margin: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.personal.narrow {
+  max-width: 38rem;
+}
+.personal form,
+.personalJar {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.personal .tools,
+.localNote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.personal .tools select {
+  width: auto;
+  margin: 0;
+}
+.personal input,
+.personal select {
+  border: 1px solid var(--muted);
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+  color: var(--ink);
+  background: var(--surface);
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin-top: 0.4rem;
+  font:
+    400 1rem Inter,
+    sans-serif;
+}
+.personal label {
+  color: var(--ink);
+  font-weight: 550;
+  min-width: 0;
+}
+.personal p {
+  margin: 0;
+  line-height: 1.55;
+}
+.personal [role='alert'] {
+  color: var(--error);
+}
+.personal button {
+  min-height: 48px;
+  padding-inline: 0.6rem;
+}
+.personal .tools button,
+.personal .options button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.personal button:active {
+  filter: brightness(0.9);
+}
+.localNote,
+.fund {
+  padding: 1.25rem;
+  background: var(--soft);
+  border-radius: 1.15rem;
+}
+.localNote {
+  align-items: start;
+  flex-wrap: nowrap;
+}
+.localNote svg {
+  flex: none;
+  color: var(--accent);
+}
+.localNote p {
+  color: var(--ink);
+  margin-top: 0.35rem;
+}
+.personal .options,
+.dates,
+.jarList {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+.personal .options button {
+  border: 1px solid var(--line);
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  font-size: 0.9rem;
+}
+.personal .options button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.jarList {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+}
+.personalJar {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 1.25rem;
+  border-radius: 1rem;
+  gap: 0.6rem;
+}
+.personalJar .tools {
+  justify-content: start;
+}
+.personalJar b {
+  font-size: 1.55rem;
+  letter-spacing: -0.04em;
+}
+.personal progress {
+  accent-color: var(--accent);
+  width: 100%;
+}
+.fund strong,
+.personal output {
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  font-size: clamp(1.6rem, 6vw, 2.5rem);
+}
+@media (max-width: 420px) {
+  .personal .options {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.personal .options button:hover:not([aria-pressed='true']) {
+  border-color: var(--muted);
+  background: var(--surface);
+}

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'routes.dart';
+import 'welcome.dart';
 import 'tokens.dart';
 import 'money.dart';
 
@@ -91,7 +92,27 @@ class _ShellState extends State<Shell> {
     darkTheme: theme(true),
     themeMode: mode,
     initialRoute: '/',
-    home: widget.ctx.allowed
+    home: widget.ctx.route.isEmpty || widget.ctx.route == 'welcome'
+        ? Builder(
+            builder: (context) {
+              final c = Theme.of(context).brightness == Brightness.dark
+                  ? dark
+                  : light;
+              return Welcome(
+                art: CustomPaint(
+                  size: const Size(180, 180),
+                  painter: _JarArt(c.accent, c.soft, c.onPrimary, c.primary),
+                ),
+                mode: mode,
+                prefs: widget.prefs,
+                onTheme: (value) {
+                  setState(() => mode = value);
+                  widget.prefs?.setString('theme', value.name);
+                },
+              );
+            },
+          )
+        : widget.ctx.allowed
         ? _Preview(
             key: ValueKey(widget.ctx.route),
             route: widget.ctx.route,
@@ -198,56 +219,6 @@ class _PreviewState extends State<_Preview> {
         ),
       ],
     );
-    if (page.isEmpty || page == 'welcome') {
-      return Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 380),
-                child: Column(
-                  children: [
-                    brand,
-                    const SizedBox(height: 32),
-                    CustomPaint(
-                      size: const Size(180, 180),
-                      painter: _JarArt(
-                        c.accent,
-                        c.soft,
-                        c.onPrimary,
-                        c.primary,
-                      ),
-                    ),
-                    gap,
-                    Text(
-                      'One hulog at a time.',
-                      style: text.headlineMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                    gap,
-                    const Text(
-                      'Track your savings in Ipon Jars and see how close you are to each goal.',
-                      textAlign: TextAlign.center,
-                    ),
-                    gap,
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: () => go('home'),
-                        child: const Text('Get started'),
-                      ),
-                    ),
-                    gap,
-                    Text('Preview with sample data', style: text.bodySmall),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
     Widget panel(Widget content, {VoidCallback? onTap}) => Material(
       color: c.surface,
       shape: RoundedRectangleBorder(

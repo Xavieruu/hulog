@@ -1,13 +1,14 @@
+import type { Guest } from './guest'
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { Entry, UUID } from '../../../contracts/models'
 
 type Sealed = { iv: Uint8Array<ArrayBuffer>; body: ArrayBuffer }
 interface Schema extends DBSchema {
-  meta: { key: 'key' | 'check'; value: CryptoKey | Sealed }
+  meta: { key: 'key' | 'check' | 'profile'; value: CryptoKey | Sealed }
   drafts: { key: UUID; value: Sealed }
   pending: { key: UUID; value: true }
 }
-type Vault = { db: IDBPDatabase<Schema>; key: CryptoKey }
+export type Vault = { db: IDBPDatabase<Schema>; key: CryptoKey }
 type SaveResult = { ok: true; value: UUID } | { ok: false; error: 'QUOTA' | 'WRITE_FAILED' }
 const encoder = new TextEncoder()
 
@@ -52,13 +53,14 @@ export async function openGuestVault(): Promise<Vault> {
     const proof = await seal(candidate, 'check', 'guest')
     const tx = db.transaction(['meta', 'drafts', 'pending'], 'readwrite', { durability: 'strict' })
     const meta = tx.objectStore('meta')
-    const [stored, check, drafts, pending] = await Promise.all([
+    const [stored, check, drafts, pending, profile] = await Promise.all([
       meta.get('key'),
       meta.get('check'),
       tx.objectStore('drafts').count(),
       tx.objectStore('pending').count(),
+      meta.get('profile'),
     ])
-    if (!stored && !check && !drafts && !pending) {
+    if (!stored && !check && !drafts && !pending && !profile) {
       await Promise.all([meta.add(candidate, 'key'), meta.add(proof, 'check'), tx.done])
       return { db, key: candidate }
     }
@@ -116,4 +118,25 @@ export async function readDrafts(ctx: Vault): Promise<Entry[]> {
     rows.push(entry)
   }
   return rows
+}
+
+export async function readProfile(ctx: Vault): Promise<Guest | null> {
+  const row = await ctx.db.get('meta', 'profile')
+  if (!row) return null
+  if (!('body' in row)) throw Error('LOCKED')
+  return JSON.parse(await unseal(ctx.key, 'profile', row))
+}
+
+export async function saveProfile(ctx: Vault, profile: Guest) {
+  const revision = profile.revision + 1
+  const record = {
+    ...(await seal(ctx.key, 'profile', JSON.stringify({ ...profile, revision }))),
+    revision,
+  }
+  const tx = ctx.db.transaction('meta', 'readwrite', { durability: 'strict' })
+  const previous = (await tx.store.get('profile')) as typeof record | undefined
+  if ((previous?.revision ?? 0) !== profile.revision)
+    throw Error('Reload to see changes from another tab.')
+  await Promise.all([tx.store.put(record, 'profile'), tx.done])
+  profile.revision = revision
 }
