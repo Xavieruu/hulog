@@ -55,7 +55,12 @@ The shared source for colors and sizes is [tokens.json](../../../contracts/token
 
 ## T05 · Continuous checks
 
-Local and GitHub validation results will be recorded here when verified.
+From the repository root in PowerShell 7 run `./tooling/check.ps1 -Build`. Set `HULOG_SODIUM` as described in [Phase 0](../phase-0/README.md) for Windows tests. Omit `-Build` to skip the build step.
+
+The [GitHub workflow](../../../.github/workflows/check.yml) runs on pushes and pull requests. Windows and Linux run the core checks. Linux also scans Git history and builds the Android debug APK and web app. The API check compiles and starts Fastify in memory until the backend has an entry point.
+
+**Local results** · 31 Vitest and 13 Flutter tests passed. The pipeline test deliberately generates a TypeScript error and verifies that the check succeeds only after correction. Type checking, linting, Dart analysis, package audit, secret scan and local builds passed. Prettier currently checks the pipeline files. Git checks source whitespace and Dart checks formatting in lib and test.
+
+[View hosted check results](https://github.com/Xavieruu/hulog/actions?query=branch%3Aphase-1). Design approval is still required before Phase 2.
 
 [Requirements](../../superpowers/specs/2026-12-16-hulog-design.md) · [Implementation plan](../../superpowers/plans/2026-12-16-hulog-implementation.md)
-
