@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'routes.dart';
 import 'tokens.dart';
+import 'money.dart';
 
-String cash(int value) =>
-    '₱${value.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},')}';
+String cash(int value) => formatMinor(value * 100);
 const names = ['Emergency fund', 'Japan trip'];
 const goals = [25000, 20000];
 const icons = [
@@ -635,6 +636,14 @@ class _DepositState extends State<_Deposit> {
                 style: text.headlineLarge,
               ),
             ),
+            if (isLarge(sum * 100))
+              Semantics(
+                liveRegion: true,
+                child: const Text(
+                  'Large contribution. Check the amount before confirming.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
             gap,
             Wrap(
               spacing: 6,

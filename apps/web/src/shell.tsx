@@ -17,6 +17,7 @@ import {
   X,
   Undo2,
 } from 'lucide-react'
+import { formatMinor, isLarge } from '../../../packages/core/src/money'
 import { tokens } from './tokens'
 
 export type Context = { route: string; preview: boolean }
@@ -41,7 +42,7 @@ const routes = [
   ...tabs.map((t) => t.toLowerCase()),
   ...jars.map((j) => j.id),
 ]
-const cash = (n: number) => '₱' + n.toLocaleString('en-US')
+const cash = (n: number) => formatMinor(n * 100)
 function Brand() {
   return (
     <div className="brand">
@@ -428,6 +429,9 @@ function Preview({
           </select>
         </label>
         <strong aria-live="polite">{cash(sum)}</strong>
+        {isLarge(sum * 100) && (
+          <p role="status">Large contribution. Check the amount before confirming.</p>
+        )}
         <div className="choices">
           {[20, 50, 100, 200, 500, 1000].map((v) => (
             <button key={v} onClick={() => setStack([...stack, v])}>

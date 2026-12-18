@@ -1,8 +1,14 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show listEquals;
+
 import 'dart:typed_data';
+
 import 'package:sodium/sodium.dart';
+
 import 'models.dart';
+import 'result.dart';
+export 'result.dart';
 
 typedef Header = ({
   int version,
@@ -27,14 +33,6 @@ class Keys {
     required this.verifyKey,
     this.signingKey,
   });
-}
-
-class Result<T> {
-  final T? value;
-  final String? error;
-  const Result.success(T this.value) : error = null;
-  const Result.failure(String this.error) : value = null;
-  bool get ok => error == null;
 }
 
 List<Object> _fields(Header h) => [
