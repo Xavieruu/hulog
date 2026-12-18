@@ -1,0 +1,61 @@
+name: Continuous checks
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      GRADLE_OPTS: -Dorg.gradle.caching=false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Scan Git history for secrets
+        if: runner.os == 'Linux'
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz -o "$archive"
+          echo "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --log-opts="--all"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.19.0
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.7
+          cache: false
+      - name: Install libsodium
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsodium-dev
+      - name: Install verified libsodium DLL
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP/sodium.zip"
+          Invoke-WebRequest https://download.libsodium.org/libsodium/releases/libsodium-1.0.22-msvc.zip -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '3E03A726FAC4BC09CB61D8F29D658EF7A5ECA0811DE59082130414F7CA2E4279') {
+            throw 'Unexpected libsodium checksum'
+          }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          "HULOG_SODIUM=$env:RUNNER_TEMP/libsodium/x64/Release/v143/dynamic/libsodium.dll" >> $env:GITHUB_ENV
+      - run: pnpm install --frozen-lockfile
+      - name: Check workspace and build on Linux
+        shell: pwsh
+        run: ./tooling/check.ps1 -Build:$IsLinux

@@ -20,7 +20,7 @@ afterEach(() => {
   localStorage.clear()
 })
 const home = { route: 'home', preview: true }
-async function run(name: 'shell') {
+async function run(_name: 'shell') {
   render(<Shell ctx={home} />)
   return within(await screen.findByRole('navigation'))
     .getAllByRole('button')

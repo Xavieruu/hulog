@@ -1,0 +1,4 @@
+# Public verification key in the cross-platform test vector.
+0e664faf15fa0a8bced34f39ea84688d01e85b49:contracts/crypto.json:generic-api-key:5
+# Algorithm name (XChaCha20-Poly1305) in the plan.
+ba9302df782c969f6fe461d08914480b8d1657d0:docs/superpowers/plans/2026-12-16-hulog-implementation.md:generic-api-key:109
