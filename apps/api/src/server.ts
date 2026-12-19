@@ -6,7 +6,6 @@ import limit from '@fastify/rate-limit'
 import swagger from '@fastify/swagger'
 import { registerSchema } from './schema'
 import { registerAuth } from './auth'
-import { registerMembers } from './members'
 import { connect, type Config } from './policy'
 export async function buildServer(cfg?: Config) {
   const app = Fastify({
@@ -40,7 +39,6 @@ export async function buildServer(cfg?: Config) {
     await app.register(cors, { origin: cfg.origin ?? false, methods: ['POST', 'GET', 'DELETE'] })
     await app.register(limit, { max: 180, timeWindow: 60000 })
     registerAuth(app, cfg)
-    registerMembers(app, cfg)
     registerEvents(app, cfg)
   }
   return app
