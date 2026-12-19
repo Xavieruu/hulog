@@ -50,6 +50,17 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
     () => enabled && new URLSearchParams(location.search).has('code'),
   )
   const accountButton = enabled && <button onClick={() => showAccount(true)}>Account</button>
+  useEffect(() => {
+    function join() {
+      if (!enabled || !/^#join=[A-Z0-9]{8}$/i.test(location.hash)) return
+      sessionStorage.setItem('hulog.join', location.hash.slice(6))
+      history.replaceState(null, '', location.pathname + location.search)
+      showAccount(true)
+    }
+    join()
+    window.addEventListener('hashchange', join)
+    return () => window.removeEventListener('hashchange', join)
+  }, [])
   const [entries, setEntries] = useState<Entry[]>([])
   const [dest, select] = useState<PersonalJar>()
   const balance = (j: PersonalJar) =>

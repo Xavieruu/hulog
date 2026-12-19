@@ -10,6 +10,27 @@
 .personal.narrow {
   max-width: 38rem;
 }
+.sharedPanel, .sharedPanel fieldset, .invitation {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:1rem;
+  min-width:0;
+  border:0;
+  padding:0;
+  margin:0;
+}
+.sharedPanel { border-block:1px solid var(--line); padding-block:1rem }
+.sharedPanel h2,.sharedPanel h3 { margin:0 }
+.sharedPanel summary { padding:0.9rem 0; cursor:pointer; font-weight:650 }
+.sharedPanel details {border-bottom:1px solid var(--line)}
+.sharedPanel form { padding-block:0.75rem }
+.sharedPanel .fund h3 { font-size:2rem; margin-top:0.35rem }
+.sharedPanel input[type=checkbox] { width:1.2rem; min-height:1.2rem; vertical-align:middle }
+.sharedPanel i {display:inline-block;width:0.85rem;height:0.85rem;border-radius:50%;margin-right:0.4rem}
+.invitation {justify-items:center;gap:0.5rem}
+.invitation strong {letter-spacing:0.14em; font-size:1.4rem}
+.sharedPanel button:not(.primary) {background:var(--soft);border-radius:0.85rem;color:var(--ink)}
+.sharedPanel button:disabled {opacity:.6}
 .personal form,
 .personalJar {
   display: grid;

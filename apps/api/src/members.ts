@@ -1,6 +1,6 @@
 import { createHmac, randomInt } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
-import { authorize, deny, uuid, type Config, type Query } from './policy'
+import { authorize, deny, uuid, b64, hex, signed, type Config, type Query } from './policy'
 import { object } from './auth'
 
 const path = '/v1/spaces/:space'
@@ -14,7 +14,7 @@ async function hash(q: Query, value: string) {
 }
 async function shared(q: Query, space: string) {
   const [row] = await q(
-    "select head::text,policy_version,rotation_pending::text from hulog.spaces where id=$1 and kind='shared' and trashed_at is null for update",
+    "select head::text,epoch,policy_version,rotation_pending::text from hulog.spaces where id=$1 and kind='shared' and trashed_at is null for update",
     [space],
   )
   if (!row) deny(404)
@@ -33,7 +33,96 @@ function canManage(row: { id?: string; role?: string } | undefined) {
   return row
 }
 
+async function directory(q: Query, space: string, pending = false) {
+  const rows = await q(
+    `select m.id as member,m.user_id as "user", d.id device,encode(d.signing_public,'hex') pub,encode(d.box_public,'hex') box,encode(a.root_public,'hex') root,encode(d.certificate,'hex') cert,
+ (d.revoked_at is not null)::text revoked
+ from hulog.${pending ? 'join_requests' : 'memberships'} m join hulog.accounts a on m.user_id=a.id join hulog.devices d on d.user_id=m.user_id
+ where m.space=$1 ${pending ? "and m.status='pending' and d.revoked_at is null" : ''} order by m.id,d.id`,
+    [space],
+  )
+  return rows.map((r) => ({
+    user: r.user,
+    member: r.member,
+    device: r.device,
+    rootPublic: b64(r.root!),
+    signingPublic: b64(r.pub!),
+    boxPublic: b64(r.box!),
+    certificate: b64(r.cert!),
+    revoked: r.revoked === 'true',
+  }))
+}
+type Grant = { epoch: number; device: string; box: string; signature: string }
+const grants = {
+  type: 'array',
+  maxItems: 400,
+  items: object({
+    epoch: { type: 'integer', minimum: 1 },
+    device: { type: 'string', pattern: uuid },
+    box: { type: 'string', pattern: '^[A-Za-z0-9_-]{107}$' },
+    signature: { type: 'string', pattern: '^[A-Za-z0-9_-]{86}$' },
+  }),
+}
+async function distribute(
+  q: Query,
+  space: string,
+  member: string,
+  auth: Awaited<ReturnType<typeof authorize>>,
+  epoch: number,
+  items: Grant[],
+) {
+  const devices = (await directory(q, space)).filter((d) => d.member === member && !d.revoked)
+  if (!devices.length || items.length !== devices.length * epoch) deny(409)
+  for (const d of devices)
+    for (let n = 1; n <= epoch; n++) {
+      const g = items.find((g) => g.epoch === n && g.device === d.device)
+      if (!g) deny(409)
+      signed(
+        auth.key,
+        JSON.stringify(['hulog-rotation-v1', space, n, member, g.device, g.box]),
+        g.signature,
+      )
+      await q(
+        "insert into hulog.grants(space,member,epoch,key_version,sealed_key,sender_device,signature,recipient_device) values($1,$2,$3,(select coalesce(max(key_version),0)+1 from hulog.grants where space=$1 and member=$2 and epoch=$3),decode($4,'hex'),$5,decode($6,'hex'),$7) on conflict do nothing",
+        [space, member, String(n), hex(g.box), auth.device, hex(g.signature), g.device],
+      )
+    }
+}
 export function registerMembers(app: FastifyInstance, cfg: Config) {
+  app.post<{ Params: { space: string }; Body: { member: string; grants: Grant[] } }>(
+    path + '/history-keys',
+    { schema: { params, body: object({ member: { type: 'string', pattern: uuid }, grants }) } },
+    async (req) => {
+      const auth = await authorize(req, cfg),
+        space = req.params.space
+      return cfg.transaction(async (q) => {
+        const state = await shared(q, space)
+        const actor = await membership(q, space, auth.user)
+        if (!actor || state.rotation_pending === 'true') deny()
+        if (actor.id !== req.body.member) canManage(actor)
+        if (
+          !(
+            await q(
+              'select 1 from hulog.memberships where space=$1 and id=$2 and left_seq is null',
+              [space, req.body.member],
+            )
+          ).length
+        )
+          deny()
+        await distribute(q, space, req.body.member, auth, Number(state.epoch), req.body.grants)
+        return { ok: true }
+      })
+    },
+  )
+  app.get('/v1/my-requests', async (req) => {
+    const auth = await authorize(req, cfg)
+    return cfg.transaction(async (q) => ({
+      items: await q(
+        "select r.id,case when i.revoked_at is not null or i.expires_at<=now() then 'expired' else r.status end as status,encode(a.root_public,'hex') as fingerprint from hulog.join_requests r join hulog.invites i on i.id=r.invite join hulog.accounts a on a.id=r.user_id where r.user_id=$1 and r.status<>'accepted' order by requested_at desc limit 5",
+        [auth.user],
+      ),
+    }))
+  })
   app.delete<{ Params: { space: string; member: string } }>(
     path + '/members/:member',
     {
@@ -133,6 +222,7 @@ export function registerMembers(app: FastifyInstance, cfg: Config) {
       const current = await membership(q, req.params.space, auth.user)
       if (!current) deny()
       return {
+        devices: await directory(q, req.params.space),
         former: await q(
           'select id,user_id as "userId",role,color_slot as "colorSlot",joined_seq::text as "joinedSeq",left_seq::text as "leftSeq" from hulog.memberships where space=$1 and left_seq is not null order by left_seq,id',
           [req.params.space],
@@ -257,6 +347,7 @@ export function registerMembers(app: FastifyInstance, cfg: Config) {
       return cfg.transaction(async (q) => {
         canManage(await membership(q, req.params.space, auth.user))
         return {
+          devices: await directory(q, req.params.space, true),
           items: await q(
             `select r.id,r.user_id as "userId",r.status,r.requested_at as "requestedAt" from hulog.join_requests r join hulog.invites i on i.id=r.invite where r.space=$1 and r.status='pending' and i.used_at is null and i.revoked_at is null and i.expires_at>now() order by r.requested_at,r.id`,
             [req.params.space],
@@ -266,15 +357,23 @@ export function registerMembers(app: FastifyInstance, cfg: Config) {
     },
   )
 
-  app.post<{ Params: { id: string }; Body: { accept: boolean; role?: string } }>(
+  app.post<{
+    Params: { id: string }
+    Body: { accept: boolean; role?: string; verifiedKey?: string; grants?: Grant[] }
+  }>(
     '/v1/join-requests/:id/decision',
     {
       schema: {
         params: object({ id: { type: 'string', pattern: uuid } }),
-        body: object({
-          accept: { type: 'boolean' },
-          role: { enum: ['admin', 'member', 'viewer'] },
-        }),
+        body: {
+          ...object({
+            accept: { type: 'boolean' },
+            role: { enum: ['admin', 'member', 'viewer'] },
+            verifiedKey: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$' },
+            grants,
+          }),
+          required: ['accept', 'role'],
+        },
       },
     },
     async (req, reply) => {
@@ -312,7 +411,7 @@ export function registerMembers(app: FastifyInstance, cfg: Config) {
         const used = new Set(slots.map((r) => Number(r.color_slot)))
         const color = Array.from({ length: 20 }, (_, i) => i).find((i) => !used.has(i))
         if (color === undefined) deny(409)
-        const id = crypto.randomUUID()
+        const id = req.params.id
         await q(
           'insert into hulog.memberships(id,space,user_id,role,color_slot,joined_seq) values($1,$2,$3,$4,$5,$6)',
           [
@@ -324,6 +423,15 @@ export function registerMembers(app: FastifyInstance, cfg: Config) {
             state.head!,
           ],
         )
+        if (
+          state.head !== '0' ||
+          (await q('select 1 from hulog.grants where space=$1 limit 1', [request.space!])).length
+        ) {
+          const [recipient] = (await directory(q, request.space!)).filter((d) => d.member === id)
+          if (!recipient || recipient.rootPublic !== req.body.verifiedKey || !req.body.grants)
+            deny(409)
+          await distribute(q, request.space!, id, auth, Number(state.epoch), req.body.grants)
+        }
         await q(
           "update hulog.join_requests set status='accepted',decided_at=now(),decided_by=(select id from hulog.memberships where space=$1 and user_id=$2 and left_seq is null) where id=$3",
           [request.space!, auth.user, req.params.id],

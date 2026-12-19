@@ -1,5 +1,6 @@
 'use client'
 import { Migration, type Source } from './migration'
+import { Spaces } from './spaces'
 import { useEffect, useState } from 'react'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import {
@@ -231,6 +232,7 @@ export function Recovery({ back, ...source }: { back: () => void } & Source) {
         <>
           <button onClick={lock}>Lock now</button>
           <Migration active={active} {...source} />
+          <Spaces active={active} />
           <h2>Trusted devices</h2>
           {devices.map((d) => (
             <div className="tools" key={d.id}>

@@ -11,7 +11,7 @@ type Auth = Awaited<ReturnType<typeof authorize>>
 
 async function access(q: Query, space: string, auth: Auth, write = false) {
   const [s] = await q(
-    `select head::text,epoch,policy_version,rotation_pending::text from hulog.spaces where id=$1 and trashed_at is null${write ? ' for update' : ''}`,
+    `select kind,head::text,epoch,policy_version,rotation_pending::text from hulog.spaces where id=$1 and trashed_at is null${write ? ' for update' : ''}`,
     [space],
   )
   if (!s) deny()
@@ -28,6 +28,7 @@ async function access(q: Query, space: string, auth: Auth, write = false) {
     actor: m.id!,
     role: m.role,
     rotating: s.rotation_pending === 'true',
+    kind: s.kind,
   }
 }
 async function recipients(q: Query, space: string) {
@@ -51,13 +52,53 @@ async function recipients(q: Query, space: string) {
     }
   })
 }
+async function canRotate(q: Query, space: string, state: Awaited<ReturnType<typeof access>>) {
+  if (state.kind !== 'shared' || state.role !== 'owner') deny()
+  if (
+    !state.rotating &&
+    (state.head !== '0' ||
+      (await q('select 1 from hulog.grants where space=$1 limit 1', [space])).length)
+  )
+    deny(409)
+}
 export function registerEvents(app: FastifyInstance, cfg: Config) {
+  app.post<Scope & { Body: { epoch: number; personal: number; sealed: string } }>(
+    path + '/key-backup',
+    {
+      schema: {
+        params,
+        body: object({
+          epoch: { type: 'integer', minimum: 1 },
+          personal: { type: 'integer', minimum: 1 },
+          sealed: { type: 'string', pattern: '^[A-Za-z0-9_-]{96}$' },
+        }),
+      },
+    },
+    async (req) => {
+      const auth = await authorize(req, cfg),
+        space = req.params.space
+      return cfg.transaction(async (q) => {
+        const state = await access(q, space, auth)
+        const { epoch, personal, sealed } = req.body
+        if (epoch > state.epoch || state.kind !== 'shared') deny()
+        const [account] = await q('select personal_epoch from hulog.accounts where id=$1', [
+          auth.user,
+        ])
+        if (Number(account?.personal_epoch) !== personal) deny(409)
+        await q(
+          'insert into hulog.shared_recovery(space,member,epoch,personal_epoch,sealed) values($1,$2,$3,$4,$5) on conflict do nothing',
+          [space, state.actor, String(epoch), String(personal), sealed],
+        )
+        return { epoch }
+      })
+    },
+  )
   app.get<Scope>(path + '/rotation', { schema: { params } }, async (req) => {
     const auth = await authorize(req, cfg),
       space = req.params.space
     return cfg.transaction(async (q) => {
       const state = await access(q, space, auth)
-      if (state.role !== 'owner' || !state.rotating) deny(409)
+      await canRotate(q, space, state)
       return { epoch: state.epoch, items: await recipients(q, space) }
     })
   })
@@ -69,7 +110,7 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
       schema: {
         params,
         body: object({
-          epoch: { type: 'integer', minimum: 2 },
+          epoch: { type: 'integer', minimum: 1 },
           items: {
             type: 'array',
             minItems: 1,
@@ -89,8 +130,8 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
       return cfg.transaction(async (q) => {
         const state = await access(q, space, auth, true)
         const { epoch, items } = req.body
-        if (state.role !== 'owner') deny()
-        if (!state.rotating || state.epoch !== epoch) deny(409)
+        await canRotate(q, space, state)
+        if (state.epoch !== epoch) deny(409)
         const targets = await recipients(q, space)
         if (items.length !== targets.length) deny(409)
         for (const [index, target] of targets.entries()) {
@@ -172,6 +213,10 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
         [space, actor, auth.device],
       )
       return {
+        backups: await q(
+          'select epoch,personal_epoch as personal,sealed from hulog.shared_recovery where space=$1 and member=$2',
+          [space, actor],
+        ),
         items: rows.map((r) => ({
           epoch: r.epoch,
           version: r.key_version,
@@ -254,6 +299,16 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
           if (prior.digest !== hash) deny(409)
           return { seq: prior.seq, event: e.event }
         }
+        if (
+          state.kind === 'shared' &&
+          !(
+            await q(
+              'select 1 from hulog.grants where space=$1 and member=$2 and epoch=$3 and recipient_device=$4 union all select 1 from hulog.shared_recovery where space=$1 and member=$2 and epoch=$3',
+              [space, state.actor, String(state.epoch), auth.device],
+            )
+          ).length
+        )
+          deny(403)
         if (
           state.rotating ||
           state.head !== e.baseHead ||
