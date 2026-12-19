@@ -1,4 +1,5 @@
 'use client'
+import { Recovery, enabled } from './recovery'
 import { Deposit } from './deposit'
 import type { Entry } from '../../../contracts/models'
 import type { PersonalJar } from './guest'
@@ -45,6 +46,10 @@ type Props = {
 }
 
 export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
+  const [accountOpen, showAccount] = useState(
+    () => enabled && new URLSearchParams(location.search).has('code'),
+  )
+  const accountButton = enabled && <button onClick={() => showAccount(true)}>Account</button>
   const [entries, setEntries] = useState<Entry[]>([])
   const [dest, select] = useState<PersonalJar>()
   const balance = (j: PersonalJar) =>
@@ -148,6 +153,7 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
         {alert || <p role="status">Opening Hulog…</p>}
       </main>
     )
+  if (accountOpen) return <Recovery back={() => showAccount(false)} />
   if (step === 'welcome')
     return (
       <main className="welcome">
@@ -159,6 +165,7 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
           Get started
         </button>
         <small>Save on this device without an account</small>
+        {accountButton}
       </main>
     )
   const show = (n: number) => (hidden ? '••••' : formatMinor(n))
@@ -174,6 +181,7 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
       <main className="personal">
         <div className="tools">
           {brand}
+          {accountButton}
           <select aria-label="Appearance" value={theme} onChange={(e) => change(e.target.value)}>
             <option value="system">System</option>
             <option value="light">Light</option>

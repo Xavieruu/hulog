@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'routes.dart';
+import 'recovery.dart';
 import 'shell.dart';
 
 Future<void> main() async {
@@ -11,10 +12,14 @@ Future<void> main() async {
     RegExp('^/'),
     '',
   );
+  await initAccount();
   final prefs = await SharedPreferences.getInstance();
   runApp(
     Shell(
-      ctx: Context(route: route, preview: kDebugMode),
+      ctx: Context(
+        route: route.startsWith('auth/callback') ? '' : route,
+        preview: kDebugMode,
+      ),
       prefs: prefs,
     ),
   );

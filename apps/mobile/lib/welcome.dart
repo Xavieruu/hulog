@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'deposit.dart';
 import 'models.dart' show Entry;
 import 'guest.dart';
+import 'recovery.dart';
 import 'money.dart';
 import 'vault.dart';
 
@@ -279,6 +280,16 @@ class _WelcomeState extends State<Welcome> {
                       spacing: 8,
                       children: [
                         brand,
+                        if (accountsEnabled && (start || home))
+                          TextButton(
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const Recovery(),
+                              ),
+                            ),
+                            child: const Text('Account'),
+                          ),
                         if (setup || page == 'jar')
                           TextButton(
                             onPressed: busy

@@ -3,7 +3,9 @@
   "private": true,
   "dependencies": {
     "@hulog/core": "workspace:*",
+    "@supabase/supabase-js": "^2.120.1",
     "idb": "^8.0.4",
+    "libsodium-wrappers": "^0.8.4",
     "lucide-react": "^1.92.0",
     "next": "16",
     "react": "19",
