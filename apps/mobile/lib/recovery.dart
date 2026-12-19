@@ -74,6 +74,7 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
       keyInput = TextEditingController();
   bool sent = false, busy = false, gate = false;
   String? message, code;
+  String? revoking;
   AccountClient? client;
   Map<String, dynamic>? account;
   Uint8List? secrets;
@@ -111,6 +112,7 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
   }
 
   void lock() {
+    revoking = null;
     timer?.cancel();
     secrets?.fillRange(0, secrets!.length, 0);
     secrets = null;
@@ -215,6 +217,24 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
     }
     if (gate && !await authenticate()) return;
     if (secrets != null && code != null) {
+      if (revoking != null) {
+        final next = c.rotateSecrets(secrets!);
+        try {
+          await c.call(
+            '/v1/devices/$revoking',
+            method: 'DELETE',
+            data: {
+              'version': account!['version'],
+              'recoveryBox': c.wrap(input, next),
+            },
+          );
+        } finally {
+          next.fillRange(0, next.length, 0);
+        }
+        lock();
+        await load();
+        return;
+      }
       await c.call(
         '/v1/accounts/recovery',
         method: 'POST',
@@ -332,7 +352,7 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
                                       context: context,
                                       builder: (ctx) => AlertDialog(
                                         title: const Text(
-                                          'Revoke this device?',
+                                          'Save and confirm a new recovery key to revoke this device. Other devices will need the new key.',
                                         ),
                                         actions: [
                                           TextButton(
@@ -349,13 +369,8 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
                                       ),
                                     );
                                     if (yes == true) {
-                                      await c.call(
-                                        '/v1/devices/${d["id"]}',
-                                        method: 'DELETE',
-                                      );
-                                      devices = (await c.call(
-                                        '/v1/devices',
-                                      ))['items'];
+                                      revoking = d['id'];
+                                      code = c.createCode();
                                     }
                                   }),
                                   child: const Text('Revoke'),
@@ -439,8 +454,55 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
                         onPressed: busy
                             ? null
                             : () => run(() async {
-                                clear();
-                                await auth.signOut(scope: SignOutScope.local);
+                                if (c.syncing) {
+                                  message = 'Sync is running. Try signing out when it finishes.';
+                                  return;
+                                }
+                                c.signingOut = true;
+                                try {
+                                  if (!await widget.vault.clearAccount(
+                                    c.user,
+                                  )) {
+                                    if (!context.mounted) return;
+                                    final discard = await showDialog<bool>(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                        title: const Text(
+                                          'An upload is unconfirmed',
+                                        ),
+                                        content: const Text(
+                                          'Cancel to sync first or remove the queued copy. Your guest records stay on this device.',
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.pop(ctx, false),
+                                            child: const Text('Cancel'),
+                                          ),
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.pop(ctx, true),
+                                            child: const Text(
+                                              'Remove copy and sign out',
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                    if (discard != true) return;
+                                    await widget.vault.clearAccount(
+                                      c.user,
+                                      discard: true,
+                                    );
+                                  }
+                                  await storage.delete(
+                                    key: 'hulog.device.${c.user}',
+                                  );
+                                  clear();
+                                  await auth.signOut(scope: SignOutScope.local);
+                                } finally {
+                                  c.signingOut = false;
+                                }
                               }),
                         child: const Text('Sign out'),
                       ),

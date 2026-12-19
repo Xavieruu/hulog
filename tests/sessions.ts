@@ -33,7 +33,7 @@ export function identity(key: KeyObject, session: string, override = {}) {
     })
   return content + '.' + sign(null, Buffer.from(content), key).toString('base64url')
 }
-export function device() {
+export function device(user = uid) {
   const id = randomUUID(),
     root = generateKeyPairSync('ed25519'),
     pair = generateKeyPairSync('ed25519')
@@ -41,7 +41,7 @@ export function device() {
     boxPublic = randomBytes(32).toString('base64url')
   const certificate = sign(
     null,
-    Buffer.from(JSON.stringify(['hulog-device-v1', uid, id, signingPublic, boxPublic])),
+    Buffer.from(JSON.stringify(['hulog-device-v1', user, id, signingPublic, boxPublic])),
     root.privateKey,
   ).toString('base64url')
   return {
@@ -60,7 +60,7 @@ export async function protectedRequest(
   app: FastifyInstance,
   token: string,
   d: ReturnType<typeof device>,
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'DELETE' | 'PATCH',
   url: string,
   payload?: object,
   request = randomUUID(),

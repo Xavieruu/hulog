@@ -35,6 +35,20 @@ void main() {
     await first.close();
     final next = await Vault.open(file, key);
     expect(await next.readDrafts(), [draft('a')]);
+    await next.loadLog('a/space/device');
+    await next.saveLog('a/space/device', {
+      'pending': {'event': 'draft'},
+    });
+    await next.saveLog('b/space/device', {
+      'pending': null,
+      'rows': [1],
+    });
+    expect(await next.clearAccount('a'), false);
+    expect((await next.loadLog('a/space/device'))['pending'], isNotNull);
+    expect(await next.clearAccount('a', discard: true), true);
+    expect((await next.loadLog('a/space/device'))['pending'], isNull);
+    expect((await next.loadLog('b/space/device'))['rows'], [1]);
+    expect(await next.readDrafts(), [draft('a')]);
     expect(
       (await next.customSelect('SELECT id FROM pending').get()).single
           .read<String>('id'),

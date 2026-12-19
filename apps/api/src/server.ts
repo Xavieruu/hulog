@@ -37,7 +37,10 @@ export async function buildServer(cfg?: Config) {
   })
   await app.register(registerSchema)
   if (cfg) {
-    await app.register(cors, { origin: cfg.origin ?? false, methods: ['POST', 'GET', 'DELETE'] })
+    await app.register(cors, {
+      origin: cfg.origin ?? false,
+      methods: ['POST', 'GET', 'DELETE', 'PATCH'],
+    })
     await app.register(limit, { max: 180, timeWindow: 60000 })
     registerAuth(app, cfg)
     registerMembers(app, cfg)

@@ -90,6 +90,23 @@ paths:
           description: Default Response
   /v1/devices/{id}:
     delete:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                recoveryBox:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{64,5461}$
+              required:
+                - version
+                - recoveryBox
       parameters:
         - schema:
             type: string
@@ -137,6 +154,164 @@ paths:
                     - RESET MY EMPTY ACCOUNT
               required:
                 - confirmation
+      responses:
+        "200":
+          description: Default Response
+  /v1/spaces/{space}/members/{member}:
+    patch:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                slot:
+                  type: integer
+                  minimum: 0
+                  maximum: 19
+                role:
+                  enum:
+                    - admin
+                    - member
+                    - viewer
+              required:
+                - version
+              oneOf:
+                - required:
+                    - slot
+                - required:
+                    - role
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          in: path
+          name: space
+          required: true
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          in: path
+          name: member
+          required: true
+      responses:
+        "200":
+          description: Default Response
+  /v1/spaces/{space}/members:
+    get:
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          in: path
+          name: space
+          required: true
+      responses:
+        "200":
+          description: Default Response
+  /v1/spaces/{space}/invites:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                expiresInHours:
+                  type: integer
+                  minimum: 1
+                  maximum: 24
+              required:
+                - expiresInHours
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          in: path
+          name: space
+          required: true
+      responses:
+        "200":
+          description: Default Response
+  /v1/invites/{id}:
+    delete:
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: Default Response
+  /v1/join-requests:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                code:
+                  type: string
+                  pattern: ^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$
+                confirm:
+                  type: boolean
+              required:
+                - code
+                - confirm
+      responses:
+        "200":
+          description: Default Response
+  /v1/spaces/{space}/join-requests:
+    get:
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          in: path
+          name: space
+          required: true
+      responses:
+        "200":
+          description: Default Response
+  /v1/join-requests/{id}/decision:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                accept:
+                  type: boolean
+                role:
+                  enum:
+                    - admin
+                    - member
+                    - viewer
+              required:
+                - accept
+                - role
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          in: path
+          name: id
+          required: true
       responses:
         "200":
           description: Default Response

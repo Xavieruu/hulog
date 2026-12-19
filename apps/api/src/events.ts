@@ -11,7 +11,7 @@ type Auth = Awaited<ReturnType<typeof authorize>>
 
 async function access(q: Query, space: string, auth: Auth, write = false) {
   const [s] = await q(
-    `select head::text,epoch,policy_version from hulog.spaces where id=$1 and trashed_at is null${write ? ' for update' : ''}`,
+    `select head::text,epoch,policy_version,rotation_pending::text from hulog.spaces where id=$1 and trashed_at is null${write ? ' for update' : ''}`,
     [space],
   )
   if (!s) deny()
@@ -27,6 +27,7 @@ async function access(q: Query, space: string, auth: Auth, write = false) {
     policyVersion: Number(s.policy_version),
     actor: m.id!,
     role: m.role,
+    rotating: s.rotation_pending === 'true',
   }
 }
 export function registerEvents(app: FastifyInstance, cfg: Config) {
@@ -45,20 +46,24 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
     async (req, reply) => {
       const { user } = await authorize(req, cfg)
       const { space, actor, kind } = req.body
-      await cfg.transaction(async (q) => {
-        await q('insert into hulog.spaces(id,owner_id,owner_member,kind) values ($1,$2,$3,$4)', [
-          space,
-          user,
-          actor,
-          kind,
-        ])
+      const epoch = await cfg.transaction(async (q) => {
+        const [account] = await q(
+          'select personal_epoch from hulog.accounts where id=$1 for update',
+          [user],
+        )
+        const initial = kind === 'personal' ? Number(account!.personal_epoch) : 1
+        await q(
+          'insert into hulog.spaces(id,owner_id,owner_member,kind,epoch) values ($1,$2,$3,$4,$5)',
+          [space, user, actor, kind, String(initial)],
+        )
         await q(
           "insert into hulog.memberships(id,space,user_id,role,color_slot) values($1,$2,$3,'owner',0)",
           [actor, space, user],
         )
+        return initial
       })
       reply.code(201)
-      return { id: space, actor, kind, head: '0', epoch: 1, policyVersion: 1 }
+      return { id: space, actor, kind, head: '0', epoch, policyVersion: 1 }
     },
   )
   app.get<Scope>(path + '/grants', { schema: { params } }, async (req) => {
@@ -153,6 +158,7 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
           return { seq: prior.seq, event: e.event }
         }
         if (
+          state.rotating ||
           state.head !== e.baseHead ||
           state.epoch !== e.epoch ||
           state.policyVersion !== e.policyVersion
