@@ -4,7 +4,7 @@
 
 Hulog is a personal and shared savings tracker for Philippine pesos. Record money you set aside, see who contributed and follow progress toward a goal. Hulog does not hold or transfer money.
 
-**Current milestone** · [Phase 2 offline personal savings](docs/phases/phase-2/README.md). Create a guest profile and Ipon Jars, then record contributions on this device. Open the root page for real local data. The development-only `/home` preview uses sample records.
+**Current milestone** · [Phase 3 accounts and encrypted sync](docs/phases/phase-3/README.md). Create jars and deposits offline, then preview and confirm an encrypted copy to a personal account. Open the root page for real local data. The development-only `/home` preview uses sample records.
 
 ## Roadmap
 
@@ -13,8 +13,8 @@ Hulog is a personal and shared savings tracker for Philippine pesos. Record mone
 | [Phase 0](docs/phases/phase-0/README.md) | Interoperability | 1–3 | Host prototype verified |
 | [Phase 1](docs/phases/phase-1/README.md) | Design system and navigation | 4–5 | Design review |
 | [Phase 2](docs/phases/phase-2/README.md) | Offline personal savings | 6–9 | Offline flow verified locally |
-| [Phase 3](docs/phases/phase-3/README.md) | Accounts and encrypted sync | 10–15 | Next |
-| [Phase 4](docs/phases/phase-4/README.md) | Shared spaces | 16–18 | Planned |
+| [Phase 3](docs/phases/phase-3/README.md) | Accounts and encrypted sync | 10–15 | Local interoperability verified |
+| [Phase 4](docs/phases/phase-4/README.md) | Shared spaces | 16–18 | Next |
 | [Phase 5](docs/phases/phase-5/README.md) | Withdrawals and corrections | 19–21 | Planned |
 | [Phase 6](docs/phases/phase-6/README.md) | Dashboards and reports | 22–24 | Planned |
 | [Phase 7](docs/phases/phase-7/README.md) | Data lifecycle and notifications | 25–30 | Planned |
@@ -25,7 +25,7 @@ Hulog is a personal and shared savings tracker for Philippine pesos. Record mone
 
 ## Architecture
 
-Flutter and Dart power the Android client. React and Next.js are the web stack. The two clients share wire formats and test vectors. The planned Fastify API and Supabase services will coordinate accounts, permissions and encrypted records.
+Flutter and Dart power the Android client. React and Next.js are the web stack. The two clients share wire formats and test vectors. The Fastify API and Supabase services coordinate accounts, permissions and encrypted records.
 
 ## Project references
 
