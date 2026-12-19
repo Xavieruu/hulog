@@ -2,7 +2,12 @@
   "name": "@hulog/api",
   "private": true,
   "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.0",
+    "@hulog/core": "workspace:*",
     "fastify": "5",
-    "@hulog/core": "workspace:*"
+    "fastify-plugin": "^6.0.1",
+    "jose": "^6.3.1",
+    "postgres": "^4.3.0"
   }
 }
