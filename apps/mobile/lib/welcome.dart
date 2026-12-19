@@ -206,6 +206,14 @@ class _WelcomeState extends State<Welcome> {
         home = page == 'home',
         start = page == 'welcome';
     final g = guest;
+    final archived = widget.prefs?.getBool('guestArchived') ?? false;
+    Future<void> archive(bool value) async {
+      if (await widget.prefs?.setBool('guestArchived', value) != true) {
+        throw StateError('Could not archive');
+      }
+      if (mounted) setState(() {});
+    }
+
     final brand = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -285,7 +293,16 @@ class _WelcomeState extends State<Welcome> {
                             onPressed: () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const Recovery(),
+                                builder: (_) => Recovery(
+                                  vault: vault!,
+                                  source: g == null || archived
+                                      ? []
+                                      : [
+                                          for (final j in g.jars) j.toJson(),
+                                          ...entries.map(entryData),
+                                        ],
+                                  archive: () => archive(true),
+                                ),
                               ),
                             ),
                             child: const Text('Account'),
@@ -337,7 +354,25 @@ class _WelcomeState extends State<Welcome> {
                         textAlign: TextAlign.center,
                       ),
                     ],
-                    if (home && g != null) ...[
+                    if (home && archived) ...[
+                      heading('Guest copy archived'),
+                      OutlinedButton(
+                        onPressed: () async {
+                          try {
+                            await archive(false);
+                          } catch (_) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Could not restore. Retry.'),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        child: const Text('Restore guest copy'),
+                      ),
+                    ] else if (home && g != null) ...[
                       heading('Hi, ${g.nickname}'),
                       _gap,
                       panel([

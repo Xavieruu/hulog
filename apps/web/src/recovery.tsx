@@ -1,4 +1,5 @@
 'use client'
+import { Migration, type Source } from './migration'
 import { useEffect, useState } from 'react'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import {
@@ -20,7 +21,7 @@ const api = process.env.NEXT_PUBLIC_HULOG_API
 export const enabled = Boolean(url && publishable && api)
 let auth: SupabaseClient | undefined
 export type Unlocked = { client: Client; device: Device; secrets: Uint8Array }
-export function Recovery({ back }: { back: () => void }) {
+export function Recovery({ back, ...source }: { back: () => void } & Source) {
   const [email, setEmail] = useState('')
   const [otp, setOtp] = useState('')
   const [sent, setSent] = useState(false)
@@ -197,6 +198,7 @@ export function Recovery({ back }: { back: () => void }) {
       {active && !code ? (
         <>
           <button onClick={lock}>Lock now</button>
+          <Migration active={active} {...source} />
           <h2>Trusted devices</h2>
           {devices.map((d) => (
             <div className="tools" key={d.id}>

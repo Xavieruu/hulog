@@ -8,6 +8,8 @@ import 'package:local_auth/local_auth.dart';
 import 'package:sodium_libs/sodium_libs.dart' show SodiumInit;
 
 import 'device_keys.dart';
+import 'migration.dart';
+import 'vault.dart';
 
 const authUrl = String.fromEnvironment('SUPABASE_URL');
 const publishable = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -52,7 +54,15 @@ Future<void> initAccount() async {
 }
 
 class Recovery extends StatefulWidget {
-  const Recovery({super.key});
+  final Vault vault;
+  final List<Map<String, dynamic>> source;
+  final Future<void> Function() archive;
+  const Recovery({
+    super.key,
+    required this.source,
+    required this.vault,
+    required this.archive,
+  });
   @override
   State<Recovery> createState() => _RecoveryState();
 }
@@ -295,6 +305,13 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
                           child: const Text('Continue with Google'),
                         ),
                     ] else if (unlocked) ...[
+                      Migration(
+                        client: c,
+                        secrets: secrets!,
+                        vault: widget.vault,
+                        source: widget.source,
+                        archive: widget.archive,
+                      ),
                       for (final d in devices)
                         ListTile(
                           title: Text(

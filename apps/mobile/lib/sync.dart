@@ -15,8 +15,9 @@ Future<void> flush(
     if (row['seq'] != '${rows.length + 1}' ||
         box['baseHead'] != '${rows.length}' ||
         !seen.add(box['event']) ||
-        !await verify(row))
+        !await verify(row)) {
       throw StateError('Invalid history');
+    }
     rows.add(row);
   }
 
@@ -27,13 +28,15 @@ Future<void> flush(
   if (pending != null &&
       (pending['baseHead'] != '${rows.length}' ||
           seen.contains(pending['event']) ||
-          (disk['pending'] != null && next != null)))
+          (disk['pending'] != null && next != null))) {
     throw StateError('Stale draft');
-  if (next != null)
+  }
+  if (next != null) {
     await save({
       'rows': [...rows],
       'pending': pending,
     });
+  }
   final receipt = pending == null ? null : await send(pending);
   var head = rows.length;
   do {
@@ -42,8 +45,9 @@ Future<void> flush(
     final items = page['items'] as List;
     if (end < head ||
         end < rows.length + items.length ||
-        (items.isEmpty && end > rows.length))
+        (items.isEmpty && end > rows.length)) {
       throw StateError('Invalid cursor');
+    }
     head = end;
     for (final row in items) {
       await append(row);
@@ -53,8 +57,9 @@ Future<void> flush(
     final index = int.parse(pending['baseHead']);
     final row = rows.length > index ? rows[index] : null;
     if (receipt == null) {
-      if (row != null && !seen.contains(pending['event']))
+      if (row != null && !seen.contains(pending['event'])) {
         await save({'rows': rows, 'pending': null});
+      }
       throw StateError('Review changes before retrying');
     }
     if (row == null ||
@@ -64,8 +69,9 @@ Future<void> flush(
           'event',
           'signature',
           'ciphertext',
-        ].any((field) => row['box'][field] != pending[field]))
+        ].any((field) => row['box'][field] != pending[field])) {
       throw StateError('Receipt mismatch');
+    }
   }
   await save({'rows': rows, 'pending': null});
 }

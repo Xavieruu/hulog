@@ -4,6 +4,7 @@ export const templates = ['Emergency fund', 'Travel', 'Gadget', 'Wedding', 'Chri
 export const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
 export type PersonalJar = ReturnType<typeof makeJar>
 export type Guest = {
+  archived?: boolean
   nickname: string
   space: 'Personal'
   currency: 'PHP'

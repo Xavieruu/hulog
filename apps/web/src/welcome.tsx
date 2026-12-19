@@ -153,7 +153,36 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
         {alert || <p role="status">Opening Hulog…</p>}
       </main>
     )
-  if (accountOpen) return <Recovery back={() => showAccount(false)} />
+  const archive = async (archived: boolean) => {
+    if (!guest) return
+    const current = await readDrafts(ctx)
+    if (current.length !== entries.length) throw Error('Reload changes')
+    const next = { ...guest, archived }
+    await saveProfile(ctx, next)
+    setGuest(next)
+  }
+  if (accountOpen)
+    return (
+      <Recovery
+        source={guest && !guest.archived ? [...guest.jars, ...entries] : []}
+        archive={() => archive(true)}
+        back={() => showAccount(false)}
+      />
+    )
+  if (guest?.archived)
+    return (
+      <main className="welcome">
+        {brand}
+        <h1>Guest copy archived</h1>
+        {accountButton}
+        <button
+          onClick={() => archive(false).catch(() => fail('Could not restore. Reload and retry.'))}
+        >
+          Restore guest copy
+        </button>
+        {alert}
+      </main>
+    )
   if (step === 'welcome')
     return (
       <main className="welcome">

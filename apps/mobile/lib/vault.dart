@@ -65,6 +65,24 @@ class Vault extends GeneratedDatabase {
   Future<void> _createProfile() => customStatement(
     'CREATE TABLE profile(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)',
   );
+  Future<Map<String, dynamic>> loadLog(String scope) async {
+    await customStatement(
+      'CREATE TABLE IF NOT EXISTS account_sync(scope TEXT PRIMARY KEY, body TEXT NOT NULL)',
+    );
+    final row = await customSelect(
+      'SELECT body FROM account_sync WHERE scope=?',
+      variables: [Variable.withString(scope)],
+    ).getSingleOrNull();
+    return row == null
+        ? {'rows': [], 'pending': null}
+        : jsonDecode(row.read<String>('body'));
+  }
+
+  Future<void> saveLog(String scope, Map<String, dynamic> state) =>
+      customStatement('INSERT OR REPLACE INTO account_sync VALUES (?,?)', [
+        scope,
+        jsonEncode(state),
+      ]);
   Future<Guest?> readProfile() async {
     final row = await customSelect('SELECT body FROM profile')
         .getSingleOrNull();
@@ -132,21 +150,7 @@ class Vault extends GeneratedDatabase {
 
 Future<Result<UUID>> commitDraft(Vault ctx, Entry draft) async {
   try {
-    final body = jsonEncode({
-      'id': draft.id,
-      'jarId': draft.jarId,
-      'type': draft.type,
-      'amountMinor': draft.amountMinor,
-      'contributorId': draft.contributorId,
-      'recorderId': draft.recorderId,
-      'effectiveAt': draft.effectiveAt,
-      'recordedAt': draft.recordedAt,
-      'note': draft.note,
-      'reference': draft.reference,
-      'denominations': draft.denominations,
-      'status': draft.status,
-      'revision': draft.revision,
-    });
+    final body = jsonEncode(entryData(draft));
     await ctx.transaction(() async {
       await ctx.customStatement('INSERT INTO drafts VALUES (?, ?)', [
         draft.id,
@@ -159,3 +163,19 @@ Future<Result<UUID>> commitDraft(Vault ctx, Entry draft) async {
     return const Result.failure('WRITE_FAILED');
   }
 }
+
+Map<String, dynamic> entryData(Entry draft) => {
+  'id': draft.id,
+  'jarId': draft.jarId,
+  'type': draft.type,
+  'amountMinor': draft.amountMinor,
+  'contributorId': draft.contributorId,
+  'recorderId': draft.recorderId,
+  'effectiveAt': draft.effectiveAt,
+  'recordedAt': draft.recordedAt,
+  'note': draft.note,
+  'reference': draft.reference,
+  'denominations': draft.denominations,
+  'status': draft.status,
+  'revision': draft.revision,
+};
