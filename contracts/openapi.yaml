@@ -1,0 +1,144 @@
+openapi: 3.0.3
+info:
+  title: Hulog
+  version: "1"
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas: {}
+paths:
+  /ready:
+    get:
+      responses:
+        "200":
+          description: Default Response
+  /v1/devices/challenge:
+    post:
+      responses:
+        "200":
+          description: Default Response
+  /v1/accounts/me:
+    get:
+      responses:
+        "200":
+          description: Default Response
+  /v1/accounts/bootstrap:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                signingPublic:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+                boxPublic:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+                certificate:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{86}$
+                rootPublic:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+                recoveryBox:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{64,5461}$
+              required:
+                - signingPublic
+                - boxPublic
+                - certificate
+                - rootPublic
+                - recoveryBox
+      responses:
+        "200":
+          description: Default Response
+  /v1/devices:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                signingPublic:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+                boxPublic:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+                certificate:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{86}$
+              required:
+                - signingPublic
+                - boxPublic
+                - certificate
+      responses:
+        "200":
+          description: Default Response
+    get:
+      responses:
+        "200":
+          description: Default Response
+  /v1/devices/{id}:
+    delete:
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: Default Response
+  /v1/accounts/recovery:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                recoveryBox:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{64,5461}$
+                version:
+                  type: integer
+                  minimum: 1
+              required:
+                - recoveryBox
+                - version
+      responses:
+        "200":
+          description: Default Response
+  /v1/accounts/reset/check:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                confirmation:
+                  enum:
+                    - RESET MY EMPTY ACCOUNT
+              required:
+                - confirmation
+      responses:
+        "200":
+          description: Default Response
+security:
+  - bearer: []

@@ -1,9 +1,11 @@
 {
+  "type": "module",
   "name": "@hulog/api",
   "private": true,
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/rate-limit": "^11.3.0",
+    "@fastify/swagger": "^9.10.0",
     "@hulog/core": "workspace:*",
     "fastify": "5",
     "fastify-plugin": "^6.0.1",
