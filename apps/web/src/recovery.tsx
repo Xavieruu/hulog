@@ -5,6 +5,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import {
   ApiError,
   Client,
+  clearAccount,
   createCode,
   createSecrets,
   enroll,
@@ -175,8 +176,20 @@ export function Recovery({ back, ...source }: { back: () => void } & Source) {
             disabled={busy}
             onClick={() =>
               run(async () => {
-                lock()
-                await auth!.auth.signOut({ scope: 'local' })
+                await navigator.locks.request('hulog-sync', async () => {
+                  if (!(await clearAccount(client.user))) {
+                    if (
+                      !window.confirm(
+                        'An upload is unconfirmed. Cancel to sync first, or OK to remove the queued copy and sign out. Your guest records stay on this device.',
+                      )
+                    )
+                      return
+                    await clearAccount(client.user, true)
+                  }
+                  lock()
+                  const { error } = await auth!.auth.signOut({ scope: 'local' })
+                  if (error) throw error
+                })
                 setSent(false)
               })
             }

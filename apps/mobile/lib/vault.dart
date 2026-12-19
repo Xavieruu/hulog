@@ -78,6 +78,25 @@ class Vault extends GeneratedDatabase {
         : jsonDecode(row.read<String>('body'));
   }
 
+  Future<bool> clearAccount(String user, {bool discard = false}) =>
+      transaction(() async {
+        await loadLog('$user/');
+        final scopes = await customSelect(
+          'SELECT scope,body FROM account_sync WHERE instr(scope,?)=1',
+          variables: [Variable.withString('$user/')],
+        ).get();
+        if (!discard &&
+            scopes.any(
+              (r) => jsonDecode(r.read<String>('body'))['pending'] != null,
+            )) {
+          return false;
+        }
+        await customStatement(
+          'DELETE FROM account_sync WHERE instr(scope,?)=1',
+          ['$user/'],
+        );
+        return true;
+      });
   Future<void> saveLog(String scope, Map<String, dynamic> state) =>
       customStatement('INSERT OR REPLACE INTO account_sync VALUES (?,?)', [
         scope,

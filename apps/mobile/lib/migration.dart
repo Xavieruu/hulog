@@ -247,7 +247,9 @@ class _MigrationState extends State<Migration> {
   }
 
   Future<void> refresh([bool confirm = false]) async {
-    if (busy) return;
+    final client = widget.client;
+    if (busy || client.syncing || client.signingOut) return;
+    client.syncing = true;
     setState(() {
       busy = true;
       failed = false;
@@ -266,6 +268,7 @@ class _MigrationState extends State<Migration> {
     } catch (_) {
       failed = true;
     } finally {
+      client.syncing = false;
       if (mounted) setState(() => busy = false);
     }
   }

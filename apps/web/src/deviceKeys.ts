@@ -117,8 +117,12 @@ export class Client {
 
 // Keep each device's private material local. A separate non-exportable wrapping key
 // protects it, and it is never part of a recovery envelope or a guest export.
+export const deviceStore = () =>
+  openDB('hulog-devices', 1, { upgrade: (db) => db.createObjectStore('keys') })
+export const syncStore = () =>
+  openDB('hulog-sync', 1, { upgrade: (db) => db.createObjectStore('log') })
 async function localDevice(user: string, save?: Device) {
-  const db = await openDB('hulog-devices', 1, { upgrade: (db) => db.createObjectStore('keys') })
+  const db = await deviceStore()
   try {
     const item = await db.get('keys', user)
     const additionalData = utf8.encode(user)
@@ -148,6 +152,27 @@ async function localDevice(user: string, save?: Device) {
     ) as Device
   } finally {
     db.close()
+  }
+}
+// Caller holds the same cross-tab lock as migration. Never clear another account.
+export async function clearAccount(user: string, discard = false) {
+  const log = await syncStore()
+  const keys = await deviceStore()
+  try {
+    const tx = log.transaction('log', 'readwrite', { durability: 'strict' })
+    const scopes = (await tx.store.getAllKeys()).filter(
+      (k) => typeof k === 'string' && k.startsWith(user + '/'),
+    )
+    for (const scope of scopes) {
+      if (!discard && (await tx.store.get(scope))?.pending) return false
+    }
+    for (const scope of scopes) await tx.store.delete(scope)
+    await tx.done
+    await keys.delete('keys', user)
+    return true
+  } finally {
+    log.close()
+    keys.close()
   }
 }
 export async function enroll(client: Client, secrets: Uint8Array, code: string, account?: Account) {

@@ -97,6 +97,8 @@ class AccountClient extends DeviceKeys {
   AccountClient(super.sodium, super.user, this.api, this.token);
   final http = HttpClient()..connectionTimeout = const Duration(seconds: 10);
   String? device;
+  bool syncing = false;
+  bool signingOut = false;
   KeyPair? signing;
   void close() {
     signing?.dispose();
