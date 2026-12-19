@@ -99,6 +99,17 @@ test('join_race', async () => {
     expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409])
     const directory = (await owner(base + '/members')).json().items as { colorSlot: number }[]
     expect(directory).toHaveLength(20)
+    const winner = results[0]!.statusCode === 201 ? a : b
+    const member = results.find((r) => r.statusCode === 201)!.json().member
+    expect((await admin(base + '/members/' + actor, undefined, 'DELETE')).statusCode).toBe(403)
+    expect((await owner(base + '/members/' + member, undefined, 'DELETE')).statusCode).toBe(200)
+    for (const route of ['/grants', '/members', '/events'])
+      expect((await winner(base + route)).statusCode).toBe(403)
+    const rotation = (await owner('/v1/spaces'))
+      .json()
+      .items.find((s: { id: string }) => s.id === space)
+    expect([rotation.epoch, rotation.rotating]).toEqual([2, true])
+    expect((await owner(base + '/members')).json().former[0].id).toBe(member)
     expect([
       results.filter((r) => r.statusCode === 201).length,
       new Set(directory.map((m) => m.colorSlot)).size,

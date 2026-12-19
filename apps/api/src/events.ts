@@ -20,7 +20,7 @@ async function access(q: Query, space: string, auth: Auth, write = false) {
  where m.space=$1 and m.user_id=$2 and m.left_seq is null and d.id=$3 and d.revoked_at is null${write ? ' for share of d' : ''}`,
     [space, auth.user, auth.device],
   )
-  if (!m || (write && m.role === 'viewer')) deny()
+  if (!m?.role || (write && m.role === 'viewer')) deny()
   return {
     head: s.head!,
     epoch: Number(s.epoch),
@@ -263,8 +263,8 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
           deny(409)
         const seq = String(BigInt(state.head) + 1n)
         await q(
-          `insert into hulog.events(space,seq,event,device,actor,epoch,policy_version,base_head,nonce,ciphertext,signature,digest)
- values($1,$2,$3,$4,$5,$6,$7,$8,decode($9,'hex'),decode($10,'hex'),decode($11,'hex'),decode($12,'hex'))`,
+          `insert into hulog.events(space,seq,event,device,actor,epoch,policy_version,base_head,nonce,ciphertext,signature,digest,actor_role)
+ values($1,$2,$3,$4,$5,$6,$7,$8,decode($9,'hex'),decode($10,'hex'),decode($11,'hex'),decode($12,'hex'),$13)`,
           [
             space,
             seq,
@@ -278,6 +278,7 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
             hex(e.ciphertext),
             hex(e.signature),
             hash,
+            state.role,
           ],
         )
         await q(
@@ -308,7 +309,7 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
       return cfg.transaction(async (q) => {
         const state = await access(q, space, auth)
         const rows = await q(
-          `select e.seq::text,e.event,e.device,e.actor,e.epoch,e.policy_version,e.base_head::text,
+          `select e.seq::text,e.event,e.device,e.actor,e.epoch,e.policy_version,e.base_head::text,e.actor_role,
  encode(e.nonce,'hex') nonce,encode(e.ciphertext,'hex') cipher,encode(e.signature,'hex') sig,
  d.user_id,encode(d.signing_public,'hex') pub,encode(d.box_public,'hex') box_pub,encode(d.certificate,'hex') cert
  from hulog.events e join hulog.devices d on d.id=e.device where e.space=$1 and e.seq>$2 and e.seq<=$3 order by e.seq limit 50`,
@@ -316,6 +317,7 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
         )
         const items = rows.map((r) => ({
           seq: r.seq,
+          role: r.actor_role,
           user: r.user_id,
           signingPublic: b64(r.pub!),
           boxPublic: b64(r.box_pub!),

@@ -3,6 +3,20 @@ import 'dart:convert';
 import 'device_keys.dart';
 import 'sync.dart';
 
+Future<String> deliverShared(
+  Json draft,
+  String? active,
+  Future<void> Function() send,
+  Future<void> Function(String) reject,
+) async {
+  if (draft['member'] != active) {
+    await reject(draft['sealed']);
+    return 'REJECTED';
+  }
+  await send();
+  return 'POSTED';
+}
+
 List<Json> rotationBatch(
   AccountClient client,
   String space,

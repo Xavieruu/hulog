@@ -158,6 +158,23 @@ paths:
         "200":
           description: Default Response
   /v1/spaces/{space}/members/{member}:
+    delete:
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          in: path
+          name: space
+          required: true
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          in: path
+          name: member
+          required: true
+      responses:
+        "200":
+          description: Default Response
     patch:
       requestBody:
         required: true

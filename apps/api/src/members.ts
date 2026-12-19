@@ -34,6 +34,50 @@ function canManage(row: { id?: string; role?: string } | undefined) {
 }
 
 export function registerMembers(app: FastifyInstance, cfg: Config) {
+  app.delete<{ Params: { space: string; member: string } }>(
+    path + '/members/:member',
+    {
+      schema: {
+        params: object({
+          space: { type: 'string', pattern: uuid },
+          member: { type: 'string', pattern: uuid },
+        }),
+      },
+    },
+    async (req) => {
+      const auth = await authorize(req, cfg)
+      const { space, member } = req.params
+      return cfg.transaction(async (q) => {
+        const state = await shared(q, space)
+        const actor = await membership(q, space, auth.user)
+        const [target] = await q(
+          'select role from hulog.memberships where space=$1 and id=$2 and left_seq is null',
+          [space, member],
+        )
+        if (!actor || !target || target.role === 'owner') deny()
+        if (
+          actor.id !== member &&
+          actor.role !== 'owner' &&
+          !(actor.role === 'admin' && target.role !== 'admin')
+        )
+          deny()
+        await q('update hulog.memberships set left_seq=$3 where space=$1 and id=$2', [
+          space,
+          member,
+          state.head!,
+        ])
+        await q(
+          'update hulog.invites set revoked_at=now() where space=$1 and created_by=$2 and used_at is null',
+          [space, member],
+        )
+        const [next] = await q(
+          'update hulog.spaces set rotation_pending=true,epoch=epoch+1,policy_version=policy_version+1 where id=$1 returning epoch',
+          [space],
+        )
+        return { member, epoch: next!.epoch, rotating: true }
+      })
+    },
+  )
   app.patch<{
     Params: { space: string; member: string }
     Body: { version: number; slot?: number; role?: string }
@@ -89,6 +133,10 @@ export function registerMembers(app: FastifyInstance, cfg: Config) {
       const current = await membership(q, req.params.space, auth.user)
       if (!current) deny()
       return {
+        former: await q(
+          'select id,user_id as "userId",role,color_slot as "colorSlot",joined_seq::text as "joinedSeq",left_seq::text as "leftSeq" from hulog.memberships where space=$1 and left_seq is not null order by left_seq,id',
+          [req.params.space],
+        ),
         items: await q(
           `select id,user_id as "userId",role,color_slot as "colorSlot",joined_seq as "joinedSeq" from hulog.memberships where space=$1 and left_seq is null order by joined_seq,id`,
           [req.params.space],
