@@ -8,6 +8,7 @@ import {
   clearAccount,
   createCode,
   createSecrets,
+  rotateSecrets,
   enroll,
   unlock,
   wrap,
@@ -34,7 +35,9 @@ export function Recovery({ back, ...source }: { back: () => void } & Source) {
   const [input, setInput] = useState('')
   const [active, setActive] = useState<Unlocked>()
   const [devices, list] = useState<DeviceInfo[]>([])
+  const [revoking, setRevoking] = useState<string>()
   function lock() {
+    setRevoking(undefined)
     active?.secrets.fill(0)
     setActive(undefined)
     setCode('')
@@ -136,6 +139,22 @@ export function Recovery({ back, ...source }: { back: () => void } & Source) {
     }
     if (code && input.trim() !== code) throw Error('BAD_KEY')
     if (active && account) {
+      if (revoking) {
+        const next = rotateSecrets(active.secrets)
+        try {
+          await client.call(
+            '/v1/devices/' + revoking,
+            'DELETE',
+            { version: account.version, recoveryBox: await wrap(client.user, code, next) },
+            active.device,
+          )
+        } finally {
+          next.fill(0)
+        }
+        lock()
+        await load()
+        return
+      }
       await client.call(
         '/v1/accounts/recovery',
         'POST',
@@ -226,23 +245,14 @@ export function Recovery({ back, ...source }: { back: () => void } & Source) {
                       disabled={busy}
                       onClick={() =>
                         run(async () => {
-                          if (!window.confirm('Revoke future access for this device?')) return
-                          await active.client.call(
-                            '/v1/devices/' + d.id,
-                            'DELETE',
-                            undefined,
-                            active.device,
+                          if (
+                            !window.confirm(
+                              'Save and confirm a replacement recovery key to revoke this device. Other devices will need the new key.',
+                            )
                           )
-                          list(
-                            (
-                              await active.client.call<{ items: DeviceInfo[] }>(
-                                '/v1/devices',
-                                'GET',
-                                undefined,
-                                active.device,
-                              )
-                            ).items,
-                          )
+                            return
+                          setRevoking(d.id)
+                          setCode(await createCode())
                         })
                       }
                     >

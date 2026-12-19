@@ -93,7 +93,7 @@ Future<List<Json>> syncAccount(
   final root = c.pair(secrets.sublist(0, 32));
   final public = root.publicKey;
   root.dispose();
-  final spaceKey = c.sodium.secureCopy(secrets.sublist(32));
+  final spaceKey = c.epochKey(secrets, epoch);
   final records = <String, Json>{};
   try {
     final verified = Set<Json>.identity();
@@ -104,7 +104,7 @@ Future<List<Json>> syncAccount(
           box.space != id ||
           box.actor != actor ||
           row['user'] != c.user ||
-          box.epoch != epoch ||
+          box.epoch > epoch ||
           box.policyVersion != policy) {
         return false;
       }
@@ -122,14 +122,15 @@ Future<List<Json>> syncAccount(
       )) {
         return false;
       }
+      final historical = c.epochKey(secrets, box.epoch);
       final opened = await openEvent(
         box,
         Keys(
           sodium: c.sodium,
-          spaceKey: spaceKey,
+          spaceKey: historical,
           verifyKey: decode(row['signingPublic']),
         ),
-      );
+      ).whenComplete(historical.dispose);
       final payload = opened.value?.payload;
       if (payload == null || payload['kind'] != 'guest-v1') return false;
       final Json r = jsonDecode(payload['data']);
@@ -169,7 +170,15 @@ Future<List<Json>> syncAccount(
             requestId: box['event'],
           );
         } on ApiError catch (e) {
-          if (e.status == 409) return null;
+          if (e.status == 409) {
+            if (box['epoch'] < epoch) {
+              await vault.saveLog(scope, {
+                'rows': disk['rows'],
+                'pending': null,
+              });
+            }
+            return null;
+          }
           rethrow;
         }
       },

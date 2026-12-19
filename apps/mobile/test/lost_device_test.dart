@@ -16,6 +16,12 @@ void main() {
     final code = keys.createCode();
     final secrets = keys.createSecrets();
     final box = keys.wrap(code, secrets);
+    final next = keys.rotateSecrets(secrets), replacement = keys.createCode();
+    final newBox = keys.wrap(replacement, next);
+    expect(keys.unlock(replacement, newBox), next);
+    expect(() => keys.unlock(code, newBox), throwsFormatException);
+    expect(next.sublist(0, 64), secrets);
+    expect(() => keys.epochKey(secrets, 2), throwsFormatException);
     expect(keys.unlock('', box), isNull);
     expect(keys.unlock(code, box), secrets);
     expect(() => keys.unlock(keys.createCode(), box), throwsFormatException);

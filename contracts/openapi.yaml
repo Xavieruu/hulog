@@ -90,6 +90,23 @@ paths:
           description: Default Response
   /v1/devices/{id}:
     delete:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                recoveryBox:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{64,5461}$
+              required:
+                - version
+                - recoveryBox
       parameters:
         - schema:
             type: string

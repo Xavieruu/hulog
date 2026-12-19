@@ -74,6 +74,7 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
       keyInput = TextEditingController();
   bool sent = false, busy = false, gate = false;
   String? message, code;
+  String? revoking;
   AccountClient? client;
   Map<String, dynamic>? account;
   Uint8List? secrets;
@@ -111,6 +112,7 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
   }
 
   void lock() {
+    revoking = null;
     timer?.cancel();
     secrets?.fillRange(0, secrets!.length, 0);
     secrets = null;
@@ -215,6 +217,24 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
     }
     if (gate && !await authenticate()) return;
     if (secrets != null && code != null) {
+      if (revoking != null) {
+        final next = c.rotateSecrets(secrets!);
+        try {
+          await c.call(
+            '/v1/devices/$revoking',
+            method: 'DELETE',
+            data: {
+              'version': account!['version'],
+              'recoveryBox': c.wrap(input, next),
+            },
+          );
+        } finally {
+          next.fillRange(0, next.length, 0);
+        }
+        lock();
+        await load();
+        return;
+      }
       await c.call(
         '/v1/accounts/recovery',
         method: 'POST',
@@ -332,7 +352,7 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
                                       context: context,
                                       builder: (ctx) => AlertDialog(
                                         title: const Text(
-                                          'Revoke this device?',
+                                          'Save and confirm a new recovery key to revoke this device. Other devices will need the new key.',
                                         ),
                                         actions: [
                                           TextButton(
@@ -349,13 +369,8 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
                                       ),
                                     );
                                     if (yes == true) {
-                                      await c.call(
-                                        '/v1/devices/${d["id"]}',
-                                        method: 'DELETE',
-                                      );
-                                      devices = (await c.call(
-                                        '/v1/devices',
-                                      ))['items'];
+                                      revoking = d['id'];
+                                      code = c.createCode();
                                     }
                                   }),
                                   child: const Text('Revoke'),

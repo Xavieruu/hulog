@@ -22,6 +22,15 @@ class DeviceKeys {
   final String user;
   DeviceKeys(this.sodium, this.user);
   Uint8List createSecrets() => sodium.randombytes.buf(64);
+  Uint8List rotateSecrets(Uint8List raw) =>
+      Uint8List.fromList([...raw, ...sodium.randombytes.buf(32)]);
+  SecureKey epochKey(Uint8List raw, int epoch) {
+    if (epoch < 1 || raw.length < 32 * (epoch + 1)) {
+      throw const FormatException('Unlock with the replacement key');
+    }
+    return sodium.secureCopy(raw.sublist(32 * epoch, 32 * (epoch + 1)));
+  }
+
   String createCode() {
     final key = sodium.randombytes.buf(32);
     return encode([...key, ...sha256.convert(key).bytes.take(4)]);
@@ -55,7 +64,9 @@ class DeviceKeys {
     if (code.isEmpty) return null;
     try {
       final all = decode(box);
-      if (all.length != 104) throw const FormatException();
+      if (all.length < 104 || (all.length - 40) % 32 != 0) {
+        throw const FormatException();
+      }
       final key = parse(code);
       try {
         return sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(

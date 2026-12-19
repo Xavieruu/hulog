@@ -5,7 +5,7 @@ import type { Envelope } from '../../../contracts/models'
 import { openEvent, sealEvent } from '../../../packages/core/src/crypto'
 import { formatMinor, sumMinor } from '../../../packages/core/src/money'
 import { flush, type Snapshot } from '../../../packages/core/src/sync'
-import { ApiError, decode } from './deviceKeys'
+import { ApiError, decode, epochKey } from './deviceKeys'
 import type { Unlocked } from './recovery'
 
 type RecordData = {
@@ -72,7 +72,7 @@ async function sync(
   const root = sodium.crypto_sign_seed_keypair(secrets.slice(0, 32))
   sodium.memzero(root.privateKey)
   const key = sodium.crypto_sign_seed_keypair(decode(device.seed))
-  const spaceKey = secrets.slice(32)
+  const spaceKey = epochKey(secrets, epoch)
   try {
     let disk: Snapshot<Envelope, Row> = (await db.get('log', scope)) ?? { rows: [], pending: null }
     const records = new Map<string, RecordData>()
@@ -86,7 +86,7 @@ async function sync(
         box.space !== id ||
         box.actor !== actor ||
         user !== client.user ||
-        box.epoch !== epoch ||
+        box.epoch > epoch ||
         box.policyVersion !== policyVersion
       )
         return false
@@ -94,7 +94,10 @@ async function sync(
       const verifyKey = decode(signingPublic)
       if (!sodium.crypto_sign_verify_detached(decode(certificate), signed, root.publicKey))
         return false
-      const result = await openEvent(box, { verifyKey, spaceKey })
+      const historical = epochKey(secrets, box.epoch)
+      const result = await openEvent(box, { verifyKey, spaceKey: historical }).finally(() =>
+        sodium.memzero(historical),
+      )
       if (!result.ok || result.value.payload.kind !== 'guest-v1') return false
       const r: RecordData = JSON.parse(String(result.value.payload.data))
       if (r.id !== box.event) return false
@@ -132,7 +135,13 @@ async function sync(
                 box.event,
               )
             } catch (e) {
-              if (e instanceof ApiError && e.status === 409) return null
+              if (e instanceof ApiError && e.status === 409) {
+                // A receipt is checked before the epoch. A refused old draft can be
+                // re-imported from the untouched guest copy after explicit review.
+                if (box.epoch < epoch)
+                  await db.put('log', { rows: disk.rows, pending: null }, scope)
+                return null
+              }
               throw e
             }
           },

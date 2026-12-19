@@ -71,7 +71,7 @@ export async function identity(req: FastifyRequest, config: Config) {
       session = String(p.session_id)
     const [row] = await config.transaction((q) =>
       q(
-        "select (created_at>now()-interval '5 minutes')::text fresh from hulog.live_sessions where id=$1 and user_id=$2",
+        "select (created_at>now()-interval '5 minutes')::text fresh from hulog.live_sessions where id=$1 and user_id=$2 and not exists(select 1 from hulog.revoked_sessions where session_id=$1)",
         [session, user],
       ),
     )
@@ -101,8 +101,8 @@ export async function authorize(req: FastifyRequest, cfg: Config, enrollingKey?:
     if (!used.length) deny()
     if (enrollingKey) return enrollingKey
     const [d] = await q(
-      "select encode(signing_public,'hex') as key from hulog.devices d join hulog.accounts a on a.id=d.user_id where d.id=$1 and d.user_id=$2 and revoked_at is null and a.status='active'",
-      [device, user],
+      "select encode(signing_public,'hex') as key from hulog.devices d join hulog.accounts a on a.id=d.user_id where d.id=$1 and d.user_id=$2 and revoked_at is null and a.status='active' and d.session_id=$3",
+      [device, user, session],
     )
     return d ? b64(d.key!) : deny()
   })

@@ -47,13 +47,21 @@ export async function unlock(user: string, code: string, box: string) {
       data.slice(0, 24),
       await parse(code),
     )
-    if (raw.length !== 64) throw Error()
+    if (raw.length < 64 || raw.length % 32) throw Error()
     return raw
   } catch {
     throw Error('BAD_KEY')
   }
 }
 
+export function rotateSecrets(raw: Uint8Array) {
+  return Uint8Array.from([...raw, ...sodium.randombytes_buf(32)])
+}
+export function epochKey(raw: Uint8Array, epoch: number) {
+  if (!Number.isInteger(epoch) || epoch < 1 || raw.length < 32 * (epoch + 1))
+    throw Error('Unlock with the replacement key')
+  return raw.slice(epoch * 32, (epoch + 1) * 32)
+}
 export class ApiError extends Error {
   constructor(readonly status: number) {
     super('Request declined (' + status + ')')

@@ -30,11 +30,48 @@ test('identity', async () => {
     const list = await protectedRequest(app, token, d, 'GET', '/v1/devices')
     expect((await app.inject(list)).statusCode).toBe(200)
     expect((await app.inject(list)).statusCode).toBe(403)
-    const revoke = await protectedRequest(app, token, d, 'DELETE', '/v1/devices/' + d.id)
+    const lost = device(),
+      oldSession = randomUUID(),
+      oldToken = identity(keys.privateKey, oldSession)
+    await db.query('insert into auth.sessions(id,user_id) values($1,$2)', [oldSession, uid])
+    await db.query(
+      'insert into hulog.devices(id,user_id,session_id,signing_public,box_public,certificate) values($1,$2,$3,$4,$5,$6)',
+      [
+        lost.id,
+        uid,
+        oldSession,
+        Buffer.from(lost.bootstrap.signingPublic, 'base64url'),
+        Buffer.alloc(32),
+        Buffer.alloc(64),
+      ],
+    )
+    for (const kind of ['personal', 'shared'])
+      expect(
+        (
+          await app.inject(
+            await protectedRequest(app, token, d, 'POST', '/v1/spaces', {
+              space: randomUUID(),
+              actor: randomUUID(),
+              kind,
+            }),
+          )
+        ).statusCode,
+      ).toBe(201)
+    const stale = await protectedRequest(app, oldToken, lost, 'GET', '/v1/devices')
+    const revoke = await protectedRequest(app, token, d, 'DELETE', '/v1/devices/' + lost.id, {
+      version: 1,
+      recoveryBox: Buffer.alloc(136).toString('base64url'),
+    })
     expect((await app.inject(revoke)).statusCode).toBe(204)
+    expect((await app.inject(stale)).statusCode).toBe(401)
+    expect((await get(oldToken)).statusCode).toBe(401)
+    expect((await get(token)).json().version).toBe(2)
     expect(
-      (await app.inject(await protectedRequest(app, token, d, 'GET', '/v1/devices'))).statusCode,
-    ).toBe(403)
+      (await db.query('select epoch,rotation_pending from hulog.spaces order by kind')).rows,
+    ).toEqual([
+      { epoch: 2, rotation_pending: false },
+      { epoch: 2, rotation_pending: true },
+    ])
   } finally {
     await app.close()
     await db.close()

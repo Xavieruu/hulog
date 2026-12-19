@@ -81,19 +81,53 @@ export function registerAuth(app: FastifyInstance, cfg: Config) {
       }
     })
   })
-  app.delete<{ Params: { id: string } }>(
+  app.delete<{ Params: { id: string }; Body: { version: number; recoveryBox: string } }>(
     '/v1/devices/:id',
-    { schema: { params: object({ id: text(uuid) }) } },
+    {
+      schema: {
+        params: object({ id: text(uuid) }),
+        body: object({ version: { type: 'integer', minimum: 1 }, recoveryBox }),
+      },
+    },
     async (req, reply) => {
-      const { user, fresh } = await authorize(req, cfg)
-      if (!fresh) deny()
-      const rows = await cfg.transaction((q) =>
-        q(
-          'update hulog.devices set revoked_at=coalesce(revoked_at,now()) where id=$1 and user_id=$2 returning id',
+      const { user, fresh, device, session } = await authorize(req, cfg)
+      if (!fresh || device === req.params.id) deny()
+      await cfg.transaction(async (q) => {
+        const [account] = await q(
+          'select personal_epoch from hulog.accounts where id=$1 and version=$2 for update',
+          [user, String(req.body.version)],
+        )
+        if (!account) deny(409)
+        const epoch = Number(account.personal_epoch) + 1
+        if (Buffer.from(req.body.recoveryBox, 'base64url').length !== 40 + 32 * (epoch + 1))
+          deny(400)
+        const spaces = await q(
+          'select s.id,s.kind from hulog.spaces s join hulog.memberships m on m.space=s.id where m.user_id=$1 and m.left_seq is null order by s.id for update of s',
+          [user],
+        )
+        const [target] = await q(
+          'update hulog.devices set revoked_at=now() where id=$1 and user_id=$2 and revoked_at is null returning session_id',
           [req.params.id, user],
-        ),
-      )
-      if (!rows.length) deny(404)
+        )
+        if (!target) deny(404)
+        if (target.session_id === session) deny(409)
+        if (target.session_id) {
+          await q('insert into hulog.revoked_sessions values($1,$2) on conflict do nothing', [
+            target.session_id,
+            user,
+          ])
+          await q('delete from hulog.challenges where session_id=$1', [target.session_id])
+        }
+        await q(
+          "update hulog.accounts set recovery_box=decode($1,'hex'),personal_epoch=$2,version=version+1 where id=$3",
+          [hex(req.body.recoveryBox), String(epoch), user],
+        )
+        for (const s of spaces)
+          await q(
+            "update hulog.spaces set epoch=epoch+1,rotation_pending=(kind='shared') where id=$1",
+            [s.id!],
+          )
+      })
       reply.code(204)
     },
   )
@@ -105,7 +139,7 @@ export function registerAuth(app: FastifyInstance, cfg: Config) {
       if (!fresh) deny()
       const [row] = await cfg.transaction((q) =>
         q(
-          "update hulog.accounts set recovery_box=decode($1,'hex'),version=version+1 where id=$2 and version=$3 returning version",
+          "update hulog.accounts set recovery_box=decode($1,'hex'),version=version+1 where id=$2 and version=$3 and octet_length(decode($1,'hex'))=40+32*(personal_epoch+1) returning version",
           [hex(req.body.recoveryBox), user, String(req.body.version)],
         ),
       )
