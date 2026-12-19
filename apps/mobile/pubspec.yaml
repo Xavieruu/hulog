@@ -16,6 +16,7 @@ dependencies:
   sodium_libs: ^3.4.6
   supabase_flutter: ^2.18.5
   local_auth: ^3.0.4
+  qr_flutter: ^4.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

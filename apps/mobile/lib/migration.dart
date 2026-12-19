@@ -39,7 +39,7 @@ import 'vault.dart';
   );
 }
 
-Envelope _box(Json e) => (
+Envelope decodeEnvelope(Json e) => (
   version: e['version'],
   space: e['space'],
   event: e['event'],
@@ -52,7 +52,7 @@ Envelope _box(Json e) => (
   ciphertext: e['ciphertext'],
   signature: e['signature'],
 );
-Json _wire(Envelope e) => {
+Json encodeEnvelope(Envelope e) => {
   'version': e.version,
   'space': e.space,
   'event': e.event,
@@ -109,7 +109,7 @@ Future<List<Json>> syncAccount(
     final verified = Set<Json>.identity();
     Future<bool> verify(Json row) async {
       if (verified.contains(row)) return alive();
-      final box = _box(row['box']);
+      final box = decodeEnvelope(row['box']);
       if (!alive() ||
           box.space != id ||
           box.actor != actor ||
@@ -219,7 +219,7 @@ Future<List<Json>> syncAccount(
             signingKey: c.signing!.secretKey,
           ),
         );
-        await deliver(_wire(box));
+        await deliver(encodeEnvelope(box));
       }
     }
     final result = records.values.toList();

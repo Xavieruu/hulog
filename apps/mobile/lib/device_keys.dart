@@ -109,6 +109,8 @@ class AccountClient extends DeviceKeys {
   final http = HttpClient()..connectionTimeout = const Duration(seconds: 10);
   String? device;
   bool syncing = false;
+  bool sharing = false;
+  late String boxSeedEncoded;
   bool signingOut = false;
   KeyPair? signing;
   void close() {
@@ -182,6 +184,7 @@ class AccountClient extends DeviceKeys {
       if (local != null && account != null) {
         final existing = jsonDecode(local);
         device = existing['id'];
+        boxSeedEncoded = existing['box'];
         signing = pair(decode(existing['seed']));
         try {
           await call('/v1/devices');
@@ -197,6 +200,7 @@ class AccountClient extends DeviceKeys {
           boxSeed = sodium.randombytes.buf(32);
       signing = pair(seed);
       final box = pair(boxSeed, box: true);
+      boxSeedEncoded = encode(boxSeed);
       final pub = encode(signing!.publicKey), boxPublic = encode(box.publicKey);
       box.dispose();
       final certificate = sign([

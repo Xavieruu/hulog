@@ -10,6 +10,7 @@ import 'package:sodium_libs/sodium_libs.dart' show SodiumInit;
 import 'device_keys.dart';
 import 'migration.dart';
 import 'vault.dart';
+import 'spaces.dart';
 
 const authUrl = String.fromEnvironment('SUPABASE_URL');
 const publishable = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -325,6 +326,7 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
                           child: const Text('Continue with Google'),
                         ),
                     ] else if (unlocked) ...[
+                      Spaces(c, secrets!, widget.vault),
                       Migration(
                         client: c,
                         secrets: secrets!,
@@ -454,7 +456,7 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
                         onPressed: busy
                             ? null
                             : () => run(() async {
-                                if (c.syncing) {
+                                if (c.syncing || c.sharing) {
                                   message = 'Sync is running. Try signing out when it finishes.';
                                   return;
                                 }
