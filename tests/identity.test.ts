@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { generateKeyPairSync, randomUUID } from 'node:crypto'
+import { generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import { database, uid } from './database'
 import { buildServer } from '../apps/api/src/server'
 import { connection, identity, protectedRequest, device } from './sessions'
@@ -71,6 +71,33 @@ test('identity', async () => {
     ).toEqual([
       { epoch: 2, rotation_pending: false },
       { epoch: 2, rotation_pending: true },
+    ])
+    const shared = (
+      await db.query<{ id: string }>("select id from hulog.spaces where kind='shared'")
+    ).rows[0]!.id
+    const path = '/v1/spaces/' + shared + '/rotation'
+    const roster = (await app.inject(await protectedRequest(app, token, d, 'GET', path))).json()
+    expect(roster.items.map((r: { device: string }) => r.device)).toEqual([d.id])
+    const box = Buffer.alloc(80).toString('base64url')
+    const signature = sign(
+      null,
+      Buffer.from(
+        JSON.stringify(['hulog-rotation-v1', shared, 2, roster.items[0].member, d.id, box]),
+      ),
+      d.pair.privateKey,
+    ).toString('base64url')
+    const rotate = async (device: string) =>
+      app.inject(
+        await protectedRequest(app, token, d, 'POST', path, {
+          epoch: 2,
+          items: [{ device, box, signature }],
+        }),
+      )
+    expect((await rotate(lost.id)).statusCode).toBe(409)
+    expect((await rotate(d.id)).statusCode).toBe(200)
+    expect((await rotate(d.id)).statusCode).toBe(409)
+    expect((await db.query('select recipient_device from hulog.grants')).rows).toEqual([
+      { recipient_device: d.id },
     ])
   } finally {
     await app.close()

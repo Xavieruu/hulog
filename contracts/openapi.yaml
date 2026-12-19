@@ -315,6 +315,64 @@ paths:
       responses:
         "200":
           description: Default Response
+  /v1/spaces/{space}/rotation:
+    get:
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          in: path
+          name: space
+          required: true
+      responses:
+        "200":
+          description: Default Response
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                epoch:
+                  type: integer
+                  minimum: 2
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 400
+                  items:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      device:
+                        type: string
+                        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+                      box:
+                        type: string
+                        pattern: ^[A-Za-z0-9_-]{107}$
+                      signature:
+                        type: string
+                        pattern: ^[A-Za-z0-9_-]{86}$
+                    required:
+                      - device
+                      - box
+                      - signature
+              required:
+                - epoch
+                - items
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          in: path
+          name: space
+          required: true
+      responses:
+        "200":
+          description: Default Response
   /v1/spaces:
     get:
       responses:

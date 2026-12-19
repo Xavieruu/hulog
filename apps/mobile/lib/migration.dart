@@ -9,6 +9,7 @@ import 'device_keys.dart';
 import 'guest.dart';
 import 'models.dart';
 import 'money.dart';
+import 'rotation.dart';
 import 'sync.dart';
 import 'vault.dart';
 
@@ -75,6 +76,15 @@ Future<List<Json>> syncAccount(
 ) async {
   const path = '/v1/spaces';
   final spaces = (await c.call(path))['items'] as List;
+  for (final item in spaces) {
+    if (item['rotating'] == true && item['role'] == 'owner' && alive()) {
+      try {
+        await rotate(c, item['id'], alive);
+      } on ApiError catch (e) {
+        if (e.status != 409) rethrow;
+      }
+    }
+  }
   Json? space = spaces.where((s) => s['kind'] == 'personal').firstOrNull;
   if (space == null) {
     if (!confirm) return [];

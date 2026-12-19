@@ -2,7 +2,11 @@
 
 [Roadmap](../../../README.md) · Previous [Phase 2](../phase-2/README.md) · Next [Phase 4](../phase-4/README.md)
 
-**Verified locally** · [Implementation through T15](https://github.com/Xavieruu/hulog/commit/d9a3fd7). Guest savings stay on this device until you confirm a merge. Account jars are visible after unlocking with your recovery key.
+**Verified locally** · [Phase 3 corrections](https://github.com/Xavieruu/hulog/commit/985807c). Guest savings stay on this device until you confirm a merge. Account jars are visible after unlocking with your recovery key.
+
+Sign-out checks for unconfirmed uploads before clearing this account's local device credentials and sync cache. Cancel to retry, or explicitly discard the queued copy. Guest records remain on this device.
+
+Revocation requires a recent login and confirmation of a new recovery key. Keep the replacement key offline. Hulog denies the old session and preserves historical keys inside the new recovery envelope. Other devices need the replacement key for new deposits. Previously downloaded records cannot be recalled.
 
 ## Implemented
 

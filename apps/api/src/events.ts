@@ -30,12 +30,108 @@ async function access(q: Query, space: string, auth: Auth, write = false) {
     rotating: s.rotation_pending === 'true',
   }
 }
+async function recipients(q: Query, space: string) {
+  const rows = await q(
+    `select m.id as member,m.user_id as "user",d.id as device,encode(d.signing_public,'hex') pub,encode(d.box_public,'hex') box,encode(a.root_public,'hex') root,encode(d.certificate,'hex') cert
+ from hulog.memberships m join hulog.accounts a on a.id=m.user_id
+ left join hulog.devices d on d.user_id=m.user_id and d.revoked_at is null
+ where m.space=$1 and m.left_seq is null order by m.id,d.id`,
+    [space],
+  )
+  return rows.map((r) => {
+    if (!r.device) deny(409)
+    return {
+      member: r.member!,
+      user: r.user!,
+      device: r.device,
+      signingPublic: b64(r.pub!),
+      boxPublic: b64(r.box!),
+      rootPublic: b64(r.root!),
+      certificate: b64(r.cert!),
+    }
+  })
+}
 export function registerEvents(app: FastifyInstance, cfg: Config) {
+  app.get<Scope>(path + '/rotation', { schema: { params } }, async (req) => {
+    const auth = await authorize(req, cfg),
+      space = req.params.space
+    return cfg.transaction(async (q) => {
+      const state = await access(q, space, auth)
+      if (state.role !== 'owner' || !state.rotating) deny(409)
+      return { epoch: state.epoch, items: await recipients(q, space) }
+    })
+  })
+  app.post<
+    Scope & { Body: { epoch: number; items: { device: string; box: string; signature: string }[] } }
+  >(
+    path + '/rotation',
+    {
+      schema: {
+        params,
+        body: object({
+          epoch: { type: 'integer', minimum: 2 },
+          items: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 400,
+            items: object({
+              device: id,
+              box: { type: 'string', pattern: '^[A-Za-z0-9_-]{107}$' },
+              signature: { type: 'string', pattern: '^[A-Za-z0-9_-]{86}$' },
+            }),
+          },
+        }),
+      },
+    },
+    async (req) => {
+      const auth = await authorize(req, cfg),
+        space = req.params.space
+      return cfg.transaction(async (q) => {
+        const state = await access(q, space, auth, true)
+        const { epoch, items } = req.body
+        if (state.role !== 'owner') deny()
+        if (!state.rotating || state.epoch !== epoch) deny(409)
+        const targets = await recipients(q, space)
+        if (items.length !== targets.length) deny(409)
+        for (const [index, target] of targets.entries()) {
+          const item = items[index]!
+          if (item.device !== target.device) deny(409)
+          signed(
+            auth.key,
+            JSON.stringify([
+              'hulog-rotation-v1',
+              space,
+              epoch,
+              target.member,
+              item.device,
+              item.box,
+            ]),
+            item.signature,
+          )
+          await q(
+            "insert into hulog.grants(space,epoch,member,key_version,sealed_key,sender_device,signature,recipient_device) values($1,$2,$3,$4,decode($5,'hex'),$6,decode($7,'hex'),$8)",
+            [
+              space,
+              String(epoch),
+              target.member,
+              String(index + 1),
+              hex(item.box),
+              auth.device,
+              hex(item.signature),
+              item.device,
+            ],
+          )
+        }
+        await q('update hulog.spaces set rotation_pending=false where id=$1', [space])
+        return { epoch }
+      })
+    },
+  )
   app.get('/v1/spaces', async (req) => {
     const auth = await authorize(req, cfg)
     return cfg.transaction(async (q) => ({
       items: await q(
-        `select s.id,s.kind,s.head::text,s.epoch,s.policy_version as "policyVersion",m.id actor,m.role from hulog.spaces s join hulog.memberships m on m.space=s.id where m.user_id=$1 and m.left_seq is null and s.trashed_at is null order by s.id`,
+        `select s.id,s.kind,s.head::text,s.epoch,s.policy_version as "policyVersion",s.rotation_pending as rotating,m.id actor,m.role from hulog.spaces s join hulog.memberships m on m.space=s.id where m.user_id=$1 and m.left_seq is null and s.trashed_at is null order by s.id`,
         [auth.user],
       ),
     }))
@@ -72,8 +168,8 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
     return cfg.transaction(async (q) => {
       const { actor } = await access(q, space, auth)
       const rows = await q(
-        "select epoch,key_version,encode(sealed_key,'hex') box,encode(signature,'hex') sig,sender_device from hulog.grants where space=$1 and member=$2 order by epoch,key_version",
-        [space, actor],
+        "select epoch,key_version,encode(sealed_key,'hex') box,encode(signature,'hex') sig,sender_device,recipient_device from hulog.grants where space=$1 and member=$2 and (recipient_device is null or recipient_device=$3) order by epoch,key_version",
+        [space, actor, auth.device],
       )
       return {
         items: rows.map((r) => ({
@@ -82,6 +178,7 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
           box: b64(r.box!),
           signature: b64(r.sig!),
           device: r.sender_device,
+          recipient: r.recipient_device,
         })),
       }
     })
@@ -115,7 +212,7 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
       )
       await cfg.transaction(async (q) => {
         const state = await access(q, space, auth, true)
-        if (state.role !== 'owner' || epoch !== state.epoch) deny()
+        if (state.role !== 'owner' || epoch !== state.epoch || state.rotating) deny()
         const [target] = await q(
           'select id from hulog.memberships where id=$1 and space=$2 and left_seq is null',
           [member, space],

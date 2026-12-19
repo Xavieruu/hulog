@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { openDB } from 'idb'
+import { rotate } from './rotation'
 import sodium from 'libsodium-wrappers'
 import type { Envelope } from '../../../contracts/models'
 import { openEvent, sealEvent } from '../../../packages/core/src/crypto'
@@ -20,7 +21,15 @@ type RecordData = {
   note?: string
 }
 export type Source = { source: RecordData[]; archive: () => Promise<void> }
-type Space = { id: string; kind: string; actor: string; epoch: number; policyVersion: number }
+type Space = {
+  id: string
+  kind: string
+  actor: string
+  epoch: number
+  policyVersion: number
+  rotating: boolean
+  role: string
+}
 type Row = {
   seq: string
   box: Envelope
@@ -55,6 +64,16 @@ async function sync(
 ) {
   const path = '/v1/spaces'
   const spaces = await client.call<{ items: Space[] }>(path, 'GET', undefined, device)
+  for (const item of spaces.items) {
+    if (item.rotating && item.role === 'owner' && alive()) {
+      // A missing shared recipient must not block unrelated personal deposits.
+      try {
+        await rotate(client, device, item.id, alive)
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 409)) throw e
+      }
+    }
+  }
   let space = spaces.items.find((s) => s.kind === 'personal')
   if (!space) {
     if (!confirm) return []
