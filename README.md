@@ -15,7 +15,7 @@ Hulog is a personal and shared savings tracker for Philippine pesos. Record mone
 | [Phase 2](docs/phases/phase-2/README.md) | Offline personal savings | 6–9 | Offline flow verified locally |
 | [Phase 3](docs/phases/phase-3/README.md) | Accounts and encrypted sync | 10–15 | Local interoperability verified |
 | [Phase 4](docs/phases/phase-4/README.md) | Shared spaces | 16–18 | Locally verified |
-| [Phase 5](docs/phases/phase-5/README.md) | Withdrawals and corrections | 19–21 | Next |
+| [Phase 5](docs/phases/phase-5/README.md) | Withdrawals and corrections | 19–21 | Withdrawal rules in progress |
 | [Phase 6](docs/phases/phase-6/README.md) | Dashboards and reports | 22–24 | Planned |
 | [Phase 7](docs/phases/phase-7/README.md) | Data lifecycle and notifications | 25–30 | Planned |
 | [Phase 8](docs/phases/phase-8/README.md) | Private beta verification | 31–32 | Planned |
