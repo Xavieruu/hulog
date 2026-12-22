@@ -3,7 +3,7 @@ import { ApiError, decode, encode, epochKey, syncStore } from './deviceKeys'
 import type { Unlocked } from './recovery'
 import { rotate, type Recipient } from './rotation'
 import { openEvent, sealEvent } from '../../../packages/core/src/crypto'
-import { sumMinor } from '../../../packages/core/src/money'
+import { project as history, type Row, type Change } from '../../../packages/core/src/ledger'
 import { deliverShared } from '../../../packages/core/src/rotation'
 import type { Envelope } from '../../../contracts/models'
 
@@ -26,15 +26,8 @@ export type Member = {
   leftSeq?: string
 }
 export type Target = Recipient & { revoked: boolean }
-export type Data = {
-  kind: string
-  name?: string
-  jar?: string
-  credit?: string
-  at?: string
-  amount?: string
-}
-type Row = { id: string; actor: string; role: string; seq: number; data: Data }
+export type Data = Change & { name?: string }
+export class LedgerError extends Error {}
 type Grant = { device: string; recipient: string; signature: string; epoch: number; box: string }
 type Draft = {
   member: string
@@ -48,10 +41,10 @@ export const manage = (role: string) => role === 'owner' || role === 'admin'
 export const accessLabel = (m?: { leftSeq: string | null }) =>
   !m ? 'PENDING' : m.leftSeq != null ? 'FORMER' : 'FULL_HISTORY'
 export function project(
-  events: Row[],
+  events: (Row & { data: Data })[],
   members: { id: string; joinedSeq: string; leftSeq?: string }[],
 ) {
-  const jars: { id: string; name: string; total: number }[] = [],
+  const jars: { id: string; name: string; rows: Row[] }[] = [],
     activity: Row[] = []
   let name = 'Shared space'
   for (const row of events) {
@@ -63,14 +56,15 @@ export function project(
       d.name.length <= 80
     ) {
       if (d.kind === 'space') name = d.name
-      else jars.push({ id: row.id, name: d.name, total: 0 })
+      else jars.push({ id: row.id, name: d.name, rows: [] })
       continue
     }
     const jar = jars.find((j) => j.id === d.jar)
+    if (!jar) throw Error('Unknown jar')
+    jar.rows.push(row)
+    if (d.kind !== 'deposit') continue
     const person = members.find((m) => m.id === d.credit)
     if (
-      d.kind !== 'deposit' ||
-      !jar ||
       !person ||
       Number(person.joinedSeq) >= seq ||
       (person.leftSeq != null && Number(person.leftSeq) < seq) ||
@@ -79,10 +73,16 @@ export function project(
       !/^\d{1,15}$/.test(d.at ?? '')
     )
       throw Error('Invalid shared record')
-    jar.total = sumMinor([jar.total, Number(d.amount)])
     activity.push(row)
   }
-  return { name, jars, activity: activity.reverse() }
+  return {
+    name,
+    jars: jars.map(({ id, name, rows }) => {
+      const ledger = history(rows)
+      return { id, name, ledger, total: ledger.total }
+    }),
+    activity: activity.reverse(),
+  }
 }
 export const fingerprint = (key: string) => sodium.to_hex(decode(key)).slice(0, 16).toUpperCase()
 function verify(t: Target) {
@@ -239,6 +239,7 @@ export function shared(active: Unlocked) {
           id: b.event,
           seq: Number(row.seq),
           role: row.role,
+          policy: b.policyVersion,
           actor: b.actor,
           data: opened.value.payload as Data,
         })
@@ -274,10 +275,48 @@ export function shared(active: Unlocked) {
         sodium.memzero(signer.privateKey)
       }
     }
-    async function post(data: Data) {
-      if (await store()) throw Error('Resolve the previous draft first.')
+    async function post(data: Data, replaceId?: string) {
+      const draft = await store()
+      if (
+        draft &&
+        !(draft.rejected && replaceId === draft.pending.event && draft.pending.space === s.id)
+      )
+        throw Error('Resolve the previous draft first.')
       const spaceKey = keys.get(s.epoch)
       if (!spaceKey || s.rotating) throw Error('Waiting for shared keys')
+      const immediate = !['space', 'jar', 'deposit'].includes(data.kind)
+      if (immediate) {
+        if (!navigator.onLine) throw new LedgerError('Offline. Reconnect before making changes.')
+        const managers = dir.items.filter((m) => manage(m.role))
+        const candidate = project(
+          [
+            ...events,
+            {
+              actor: s.actor,
+              role: s.role,
+              id: 'preview',
+              seq: events.length + 1,
+              policy: s.policyVersion,
+              data,
+            },
+          ],
+          members,
+        ).jars.find((j) => j.id === data.jar)
+        const failure = candidate?.ledger.errors.preview
+        if (!candidate || failure)
+          throw new LedgerError(
+            failure === 'NEGATIVE_AT_WITHDRAWAL'
+              ? 'This change would leave a negative balance at withdrawal ' +
+                  candidate?.ledger.affected?.slice(0, 8) +
+                  '.'
+              : 'Change declined. ' + (failure ?? 'Unknown jar'),
+          )
+        if (
+          (data.kind === 'dual' || candidate.ledger.pending.has('preview')) &&
+          managers.length < 2
+        )
+          throw new LedgerError('Approval needs two managers.')
+      }
       const signer = sodium.crypto_sign_seed_keypair(decode(device.seed))
       const pending = await sealEvent(
         {
@@ -300,6 +339,18 @@ export function shared(active: Unlocked) {
         scope,
         sodium.from_string(JSON.stringify({ space: s.id, event: pending.event, ...data })),
       )
+      if (immediate) {
+        try {
+          await client.call(base + '/events', 'POST', pending, device, pending.event)
+          if (replaceId) await store(null)
+          return
+        } catch (e) {
+          if (!(e instanceof ApiError && e.status === 409)) throw e
+          if (!['correct', 'void', 'restore'].includes(data.kind)) throw e
+          await store({ member: s.actor, personal, sealed, pending, rejected: true })
+          return
+        }
+      }
       await store({ member: s.actor, personal, sealed, pending })
     }
     return {

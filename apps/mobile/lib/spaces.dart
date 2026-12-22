@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'history.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,7 +30,7 @@ class _SpacesState extends State<Spaces> {
   Json? invite;
   String? draft, selected;
   String note = '';
-  bool busy = false;
+  bool busy = false, online = true;
   bool alive() => mounted && !api.c.signingOut;
   @override
   void initState() {
@@ -57,6 +60,7 @@ class _SpacesState extends State<Spaces> {
       if (!alive()) return;
       final list = await api.list();
       draft = await api.drain(list);
+      online = true;
       spaces = list;
       final s =
           spaces.where((i) => i['id'] == selected).firstOrNull ??
@@ -88,11 +92,14 @@ class _SpacesState extends State<Spaces> {
         429 => 'Too many attempts. Try again later.',
         _ => 'Could not sync. Please retry.',
       };
+    } on LedgerError catch (e) {
+      note = e.message;
     } on StateError catch (e) {
       note = e.message == 'Missing keys'
           ? 'Ask a manager to share history with this device.'
           : 'Check your pending draft and refresh the space.';
     } catch (_) {
+      online = false;
       note = 'Sync paused. Saved drafts stay on this device. Retry when connected.';
     } finally {
       if (view != null && selected != view!.s['id']) {
@@ -378,6 +385,7 @@ class _SpacesState extends State<Spaces> {
   }
 
   List<Widget> content(SharedView v) {
+    final Json? local = draft == null ? null : jsonDecode(draft!);
     final l = v.ledger, role = v.s['role'], canPost = v.ready && draft == null;
     return [
       Text(
@@ -420,7 +428,7 @@ class _SpacesState extends State<Spaces> {
         if (invite?['space'] == selected) invitation(invite!),
         for (final r in v.requests) approval(v, r),
       ],
-      for (final j in l.jars)
+      for (final j in l.jars) ...[
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(j['name']),
@@ -432,12 +440,50 @@ class _SpacesState extends State<Spaces> {
                   child: const Text('Maghulog'),
                 ),
         ),
+        ExpansionTile(
+          key: ValueKey(j['id']),
+          tilePadding: EdgeInsets.zero,
+          title: Text("History and withdrawals · ${j['name']}"),
+          children: [
+            History(
+              ledger: j['ledger'],
+              role: role,
+              actor: v.s['actor'],
+              label: label,
+              online:
+                  online &&
+                  v.ready &&
+                  (draft == null || local?['jar'] == j['id']),
+              managers: v.members.where((m) => manage(m['role'])).length,
+              conflict:
+                  local?['space'] == v.s['id'] &&
+                      local?['jar'] == j['id'] &&
+                      ['correct', 'void', 'restore'].contains(local?['kind'])
+                  ? local
+                  : null,
+              discard: () => run(api.clear),
+              send: (change, replace) => run(
+                () => v.post({
+                  'kind': change['kind'],
+                  'jar': j['id'],
+                  'at': '${DateTime.now().millisecondsSinceEpoch}',
+                  for (final k in ['target', 'previous', 'reason', 'amount'])
+                    if (change[k] != null) k: change[k],
+                }, replaceId: replace ? (local?['event']) : null),
+              ),
+            ),
+          ],
+        ),
+      ],
       ExpansionTile(
         tilePadding: EdgeInsets.zero,
         title: const Text('Members and permissions'),
         children: [for (final m in v.members) member(v, m)],
       ),
-      Text('Activity', style: Theme.of(context).textTheme.titleMedium),
+      Text(
+        'Deposit notifications',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       if (l.activity.isEmpty) const Text('No deposits yet.'),
       for (final r in l.activity)
         ListTile(

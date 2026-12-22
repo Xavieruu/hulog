@@ -5,7 +5,7 @@ import 'crypto.dart';
 import 'device_keys.dart';
 import 'guest.dart';
 import 'migration.dart';
-import 'money.dart';
+import 'ledger.dart' as history;
 import 'rotation.dart';
 import 'sync.dart';
 import 'vault.dart';
@@ -16,6 +16,12 @@ String accessLabel(Json? m) => m == null
     : m['leftSeq'] == null
     ? 'FULL_HISTORY'
     : 'FORMER';
+
+class LedgerError implements Exception {
+  final String message;
+  LedgerError(this.message);
+}
+
 typedef Ledger = ({String name, List<Json> jars, List<Json> activity});
 List<Json> rows(List data) => List<Json>.from(data);
 Ledger project(List<Json> events, List<Json> members) {
@@ -35,15 +41,16 @@ Ledger project(List<Json> events, List<Json> members) {
         continue;
       }
       if (d['kind'] == 'jar') {
-        jars.add({'id': r['id'], 'name': title, 'total': 0});
+        jars.add({'id': r['id'], 'name': title, 'rows': <Json>[]});
         continue;
       }
     }
     final jar = jars.where((j) => j['id'] == d['jar']).firstOrNull;
+    if (jar == null) throw StateError('Unknown jar');
+    (jar['rows'] as List<Json>).add(r);
+    if (d['kind'] != 'deposit') continue;
     final person = members.where((m) => m['id'] == d['credit']).firstOrNull;
-    if (d['kind'] != 'deposit' ||
-        jar == null ||
-        person == null ||
+    if (person == null ||
         int.parse(person['joinedSeq']) >= seq ||
         (person['leftSeq'] != null && int.parse(person['leftSeq']) < seq) ||
         (!manager && (r['role'] != 'member' || r['actor'] != d['credit'])) ||
@@ -51,8 +58,12 @@ Ledger project(List<Json> events, List<Json> members) {
         !RegExp(r'^\d{1,15}$').hasMatch(d['at'])) {
       throw StateError('Invalid record');
     }
-    jar['total'] = sumMinor([jar['total'], int.parse(d['amount'])]);
     activity.add(r);
+  }
+  for (final jar in jars) {
+    final ledger = history.project(jar.remove('rows'));
+    jar['ledger'] = ledger;
+    jar['total'] = ledger.total;
   }
   return (name: name, jars: jars, activity: activity.reversed.toList());
 }
@@ -145,6 +156,7 @@ class SharedView {
   late final List<Json> members, former, devices;
   List<Json> requests = [], targets = [];
   late final Ledger ledger;
+  final events = <Json>[];
   int head = 0;
   void dispose() {
     for (final key in keys.values) {
@@ -264,7 +276,7 @@ class SharedView {
     former = rows(dir['former']);
     devices = rows(dir['devices']);
     await unlock();
-    final events = <Json>[];
+
     while (head < int.parse(s['head'])) {
       if (!alive()) throw StateError('Locked');
       final page = await api.call('$base/events?after=$head');
@@ -297,6 +309,7 @@ class SharedView {
           'id': b.event,
           'actor': b.actor,
           'role': r['role'],
+          'policy': b.policyVersion,
           'seq': ++head,
           'data': opened.value!.payload,
         });
@@ -336,9 +349,47 @@ class SharedView {
     return grants;
   }
 
-  Future<void> post(Json data) async {
-    if (!ready || (await api.vault.loadLog(api.scope))['pending'] != null) {
+  Future<void> post(Json data, {String? replaceId}) async {
+    final draft = await api.vault.loadLog(api.scope);
+    final Json? prior = draft['pending'];
+    if (!ready ||
+        (prior != null &&
+            !(draft['rejected'] == true &&
+                prior['event'] == replaceId &&
+                prior['space'] == s['id']))) {
       throw StateError('Pending draft');
+    }
+    final immediate = !['space', 'jar', 'deposit'].contains(data['kind']);
+    if (immediate) {
+      final candidate = project(
+        [
+          ...events,
+          {
+            'actor': s['actor'],
+            'role': s['role'],
+            'id': 'preview',
+            'seq': head + 1,
+            'policy': s['policyVersion'],
+            'data': data,
+          },
+        ],
+        [...members, ...former],
+      );
+      final history.JarLedger jar = candidate.jars.firstWhere(
+        (j) => j['id'] == data['jar'],
+      )['ledger'];
+      final failure = jar.errors['preview'];
+      if (failure != null) {
+        throw LedgerError(
+          failure == 'NEGATIVE_AT_WITHDRAWAL'
+              ? 'This change would leave a negative balance at withdrawal ${jar.affected}.'
+              : 'Change declined. $failure',
+        );
+      }
+      if ((data['kind'] == 'dual' || jar.pending.containsKey('preview')) &&
+          members.where((m) => manage(m['role'])).length < 2) {
+        throw LedgerError('Approval needs two managers.');
+      }
     }
     final key = c.sodium.secureCopy(keys[s['epoch']]!);
     final box = await sealEvent(
@@ -362,10 +413,28 @@ class SharedView {
         signingKey: c.signing!.secretKey,
       ),
     ).whenComplete(key.dispose);
+    if (immediate) {
+      try {
+        await c.call(
+          '$base/events',
+          method: 'POST',
+          data: encodeEnvelope(box),
+          requestId: box.event,
+        );
+        if (replaceId != null) await api.clear();
+        return;
+      } on ApiError catch (e) {
+        if (e.status != 409 ||
+            !['correct', 'void', 'restore'].contains(data['kind'])) {
+          rethrow;
+        }
+      }
+    }
     // The private export and outgoing envelope live in the encrypted SQLite vault.
     await api.vault.saveLog(api.scope, {
       'member': s['actor'],
       'pending': encodeEnvelope(box),
+      if (immediate) 'rejected': true,
       'sealed': jsonEncode({'space': s['id'], 'event': box.event, ...data}),
     });
   }

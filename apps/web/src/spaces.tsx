@@ -4,7 +4,17 @@ import { QRCodeSVG } from 'qrcode.react'
 import { Users, RefreshCw } from 'lucide-react'
 import { ApiError } from './deviceKeys'
 import type { Unlocked } from './recovery'
-import { shared, manage, fingerprint, type Space, type View, type Member } from './shared'
+import { History } from './history'
+import {
+  LedgerError,
+  type Data,
+  shared,
+  manage,
+  fingerprint,
+  type Space,
+  type View,
+  type Member,
+} from './shared'
 import { formatMinor, parseMinor } from '../../../packages/core/src/money'
 const roles = ['member', 'viewer', 'admin']
 const short = (id: string) => id.slice(0, 8)
@@ -25,6 +35,9 @@ export function Spaces({ active }: { active: Unlocked }) {
   const current = useRef(''),
     locked = useRef(false),
     alive = useRef(false)
+  const local: (Data & { space: string; event: string }) | undefined = draft
+    ? JSON.parse(draft)
+    : undefined
   const v = view,
     s = v?.s
   async function run(action?: () => Promise<unknown>, message = '', inviteOnly = false) {
@@ -64,7 +77,8 @@ export function Spaces({ active }: { active: Unlocked }) {
                 429: 'Too many attempts. Try again later.',
               } as Record<number, string>
             )[e.status] ?? 'Could not sync. Try again.')
-          : e instanceof Error && e.message.startsWith('Ask a manager')
+          : e instanceof LedgerError ||
+              (e instanceof Error && e.message.startsWith('Ask a manager'))
             ? e.message
             : 'Sync paused. Saved drafts stay on this device. Retry when connected.',
       )
@@ -408,6 +422,38 @@ export function Spaces({ active }: { active: Unlocked }) {
                     </button>
                   </form>
                 )}
+                <History
+                  ledger={j.ledger}
+                  actor={s.actor}
+                  role={s.role}
+                  label={label}
+                  online={v.ready && navigator.onLine && (!draft || local?.jar === j.id)}
+                  managers={v.dir.items.filter((m) => manage(m.role)).length}
+                  conflict={
+                    local?.space === s.id &&
+                    local.jar === j.id &&
+                    ['correct', 'void', 'restore'].includes(local.kind)
+                      ? local
+                      : undefined
+                  }
+                  discard={() => void run(() => api.store(null))}
+                  send={(change, replace) =>
+                    void run(() =>
+                      v.post(
+                        {
+                          kind: change.kind,
+                          jar: j.id,
+                          at: String(Date.now()),
+                          ...(change.target ? { target: change.target } : {}),
+                          ...(change.previous ? { previous: change.previous } : {}),
+                          ...(change.reason ? { reason: change.reason } : {}),
+                          ...(change.amount ? { amount: change.amount } : {}),
+                        },
+                        replace ? local?.event : undefined,
+                      ),
+                    )
+                  }
+                />
               </details>
             ))}
             <details>
@@ -480,7 +526,7 @@ export function Spaces({ active }: { active: Unlocked }) {
                 </div>
               ))}
             </details>
-            <h3>Activity</h3>
+            <h3>Deposit notifications</h3>
             {!v.activity.length && <p>No deposits yet.</p>}
             {v.activity.map((r) => (
               <div key={r.id}>
