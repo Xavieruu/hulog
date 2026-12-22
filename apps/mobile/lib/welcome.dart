@@ -5,18 +5,12 @@ import 'deposit.dart';
 import 'dashboard.dart';
 import 'models.dart' show Entry;
 import 'guest.dart';
+import 'jar_picker.dart';
+import 'jar_card.dart';
 import 'recovery.dart';
 import 'money.dart';
 import 'vault.dart';
 
-const _icons = [
-  Icons.shield_outlined,
-  Icons.flight_takeoff,
-  Icons.phone_android,
-  Icons.favorite_border,
-  Icons.card_giftcard,
-  Icons.savings_outlined,
-];
 const _gap = SizedBox(height: 16);
 
 class Welcome extends StatefulWidget {
@@ -49,6 +43,8 @@ class _WelcomeState extends State<Welcome> {
   Future<void> deposit(JarData jar, {bool withdraw = false}) async {
     final body = Deposit(
       guest: guest!,
+      hidden: hidden,
+      balance: balance,
       jar: jar,
       vault: vault!,
       entries: entries,
@@ -71,6 +67,18 @@ class _WelcomeState extends State<Welcome> {
           );
     if (mounted && result != null) {
       setState(() => entries.insert(0, result));
+      final name = guest!.jars.firstWhere((j) => j.id == result.jarId).name;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              withdraw ? 'Withdrawal saved · $name' : 'Saved to $name',
+            ),
+          ),
+        );
     }
   }
 
@@ -122,6 +130,7 @@ class _WelcomeState extends State<Welcome> {
 
   @override
   void dispose() {
+    scroll.dispose();
     vault?.close();
     name.dispose();
     goal.dispose();
@@ -202,6 +211,117 @@ class _WelcomeState extends State<Welcome> {
   }
 
   String tab = 'Home';
+  final scroll = ScrollController();
+  void changeTab(String next) {
+    if (scroll.hasClients) scroll.jumpTo(0);
+    setState(() => tab = next);
+  }
+
+  Future<void> jarMenu(JarData j, bool preferred) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: JarIcon(j),
+                title: Text(j.name, style: Theme.of(ctx).textTheme.titleLarge),
+                subtitle: Text(preferred ? 'Default jar' : 'Jar settings'),
+              ),
+              const Divider(),
+              if (!preferred)
+                ListTile(
+                  leading: const Icon(Icons.push_pin_outlined),
+                  title: const Text('Make default jar'),
+                  onTap: () => Navigator.pop(ctx, 'default'),
+                ),
+              if (!hidden)
+                ListTile(
+                  leading: const Icon(Icons.flag_outlined),
+                  title: const Text('Edit target'),
+                  onTap: () => Navigator.pop(ctx, 'goal'),
+                ),
+              ListTile(
+                leading: const Icon(Icons.archive_outlined),
+                title: const Text('Archive jar'),
+                subtitle: const Text('Keep your balance and history'),
+                onTap: () => Navigator.pop(ctx, 'archive'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    switch (action) {
+      case 'default':
+        await configure(j, first: true);
+      case 'goal':
+        await editGoal(j);
+      case 'archive':
+        await configure(j, archive: true);
+    }
+  }
+
+  void history(JarData j) {
+    final rows = entries.where((e) => e.jarId == j.id).toList();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(j.name, style: Theme.of(ctx).textTheme.headlineMedium),
+              if (!hidden)
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: const Text('Jar stats'),
+                  children: [
+                    Stats([openingEntry(j), ...rows]),
+                  ],
+                ),
+              const SizedBox(height: 12),
+              Text('Activity', style: Theme.of(ctx).textTheme.titleMedium),
+              for (final e in rows)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    '${e.type == 'withdrawal' ? '−' : '+'}${show(int.parse(e.amountMinor))}',
+                  ),
+                  subtitle: Text(
+                    [
+                      manilaDay(
+                        DateTime.fromMillisecondsSinceEpoch(
+                          int.parse(e.effectiveAt),
+                        ),
+                      ),
+                      if (e.note?.isNotEmpty ?? false) e.note!,
+                      if (e.reference?.isNotEmpty ?? false)
+                        'Ref · ${e.reference}',
+                    ].join('\n'),
+                  ),
+                ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Opening balance · ${show(j.opening)}'),
+                subtitle: Text(j.opened),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> configure(
     JarData j, {
     bool first = false,
@@ -334,6 +454,62 @@ class _WelcomeState extends State<Welcome> {
       if (mounted) setState(() {});
     }
 
+    void toggleAmounts() {
+      setState(() => hidden = !hidden);
+      widget.prefs?.setBool('hidden', hidden);
+    }
+
+    Widget cards() {
+      final homeTab = tab == 'Home';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: Text('Ipon Jars', style: text.titleMedium)),
+              if (jars.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => go('jar'),
+                  icon: const Icon(Icons.add_rounded, size: 20),
+                  label: const Text('New jar'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (jars.isEmpty)
+            FilledButton(
+              onPressed: () => go('jar'),
+              child: const Text('Create a jar'),
+            ),
+          if (active.isEmpty && jars.isNotEmpty && homeTab)
+            TextButton(
+              onPressed: () => changeTab('Jars'),
+              child: const Text('View archived jars'),
+            ),
+          for (final j in homeTab ? active.take(3) : jars)
+            JarCard(
+              key: ValueKey(j.id),
+              jar: j,
+              balance: balance(j),
+              hidden: hidden,
+              archived: g!.archived(j),
+              preferred: active.firstOrNull?.id == j.id,
+              add: () => deposit(j),
+              withdraw: () => deposit(j, withdraw: true),
+              settings: () => jarMenu(j, active.firstOrNull?.id == j.id),
+              details: () => history(j),
+              reopen: () => configure(j, archive: false),
+            ),
+          if (homeTab && active.length > 3)
+            TextButton(
+              onPressed: () => changeTab('Jars'),
+              child: Text('See all ${active.length} active jars'),
+            ),
+        ],
+      );
+    }
+
     final brand = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -389,10 +565,38 @@ class _WelcomeState extends State<Welcome> {
         }
       },
       child: Scaffold(
+        bottomNavigationBar: home && !archived && jars.isNotEmpty
+            ? NavigationBar(
+                height: 68,
+                backgroundColor: colors.surface,
+                indicatorColor: colors.secondaryContainer,
+                selectedIndex: ['Home', 'Jars', 'Stats'].indexOf(tab),
+                onDestinationSelected: (i) =>
+                    changeTab(['Home', 'Jars', 'Stats'][i]),
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home_rounded),
+                    label: 'Home',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.savings_outlined),
+                    selectedIcon: Icon(Icons.savings),
+                    label: 'Jars',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.bar_chart_outlined),
+                    selectedIcon: Icon(Icons.bar_chart_rounded),
+                    label: 'Stats',
+                  ),
+                ],
+              )
+            : null,
         body: SafeArea(
           child: Align(
             alignment: start ? Alignment.center : Alignment.topCenter,
             child: SingleChildScrollView(
+              controller: scroll,
               key: ValueKey(page),
               padding: const EdgeInsets.all(20),
               child: ConstrainedBox(
@@ -407,7 +611,20 @@ class _WelcomeState extends State<Welcome> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 8,
                       children: [
-                        brand,
+                        if (home && g != null && !archived)
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: MediaQuery.sizeOf(context).width - 104,
+                            ),
+                            child: Text(
+                              tab == 'Home' ? 'Hi, ${g.nickname}' : 'Hulog',
+                              style: text.headlineMedium?.copyWith(
+                                fontSize: 24,
+                              ),
+                            ),
+                          )
+                        else
+                          brand,
                         if (accountsEnabled && (start || home))
                           TextButton(
                             onPressed: () => Navigator.push(
@@ -435,18 +652,37 @@ class _WelcomeState extends State<Welcome> {
                             child: Text(setup ? 'Back' : 'Skip for now'),
                           ),
                         if (home)
-                          DropdownButton<ThemeMode>(
-                            value: widget.mode,
-                            onChanged: (m) => widget.onTheme(m!),
-                            items: [
-                              for (final m in ThemeMode.values)
-                                DropdownMenuItem(
-                                  value: m,
-                                  child: Text(
-                                    m.name[0].toUpperCase() +
-                                        m.name.substring(1),
+                          Wrap(
+                            children: [
+                              if (tab != 'Home')
+                                IconButton(
+                                  tooltip: hidden
+                                      ? 'Show amounts'
+                                      : 'Hide amounts',
+                                  onPressed: toggleAmounts,
+                                  icon: Icon(
+                                    hidden
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
                                   ),
                                 ),
+                              PopupMenuButton<ThemeMode>(
+                                tooltip: 'Appearance',
+                                icon: const Icon(Icons.contrast_rounded),
+                                initialValue: widget.mode,
+                                onSelected: widget.onTheme,
+                                itemBuilder: (_) => [
+                                  for (final m in ThemeMode.values)
+                                    CheckedPopupMenuItem(
+                                      value: m,
+                                      checked: widget.mode == m,
+                                      child: Text(
+                                        m.name[0].toUpperCase() +
+                                            m.name.substring(1),
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ],
                           ),
                       ],
@@ -493,193 +729,24 @@ class _WelcomeState extends State<Welcome> {
                         child: const Text('Restore guest copy'),
                       ),
                     ] else if (home && g != null) ...[
-                      heading('Hi, ${g.nickname}'),
-                      _gap,
-                      panel([
-                        Row(
-                          children: [
-                            const Expanded(child: Text('Personal balance')),
-                            IconButton(
-                              tooltip: hidden ? 'Show amounts' : 'Hide amounts',
-                              onPressed: () {
-                                setState(() => hidden = !hidden);
-                                widget.prefs?.setBool('hidden', hidden);
-                              },
-                              icon: Icon(
-                                hidden
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                              ),
-                            ),
-                          ],
+                      if (tab == 'Home')
+                        Dashboard(
+                          active,
+                          entries,
+                          deposit,
+                          hidden,
+                          key: ValueKey(active.firstOrNull?.id),
+                          total: sumMinor(jars.map(balance)),
+                          balance: balance,
+                          toggle: toggleAmounts,
+                          cards: cards(),
+                          art: widget.art,
                         ),
-                        Text(
-                          show(sumMinor(g.jars.map(balance))),
-                          style: text.headlineLarge,
-                        ),
-                      ], tint: true),
-                      _gap,
-                      if (jars.isNotEmpty) ...[
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            for (final t in ['Home', 'Jars', 'Stats'])
-                              ChoiceChip(
-                                label: Text(t),
-                                selected: tab == t,
-                                onSelected: (_) => setState(() => tab = t),
-                              ),
-                          ],
-                        ),
-                        _gap,
-                        if (tab == 'Home')
-                          Dashboard(active, entries, deposit, hidden),
-                        if (tab == 'Stats')
-                          hidden
-                              ? const Text('Show amounts to view reports.')
-                              : Stats([...entries, ...jars.map(openingEntry)]),
-                        _gap,
-                      ],
-                      if (tab != 'Stats') ...[
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text('Ipon Jars', style: text.titleLarge),
-                            if (g.jars.isNotEmpty)
-                              TextButton.icon(
-                                onPressed: () => go('jar'),
-                                icon: const Icon(Icons.add),
-                                label: const Text('New jar'),
-                              ),
-                          ],
-                        ),
-                        _gap,
-                        if (g.jars.isEmpty)
-                          FilledButton(
-                            onPressed: () => go('jar'),
-                            child: const Text('Create a jar'),
-                          ),
-                        for (final j
-                            in tab == 'Home' ? active.take(3) : jars) ...[
-                          panel([
-                            Text(j.name, style: text.titleMedium),
-                            Text(show(balance(j)), style: text.headlineMedium),
-                            if (j.goal > 0) ...[
-                              _gap,
-                              if (!hidden)
-                                LinearProgressIndicator(
-                                  value: (balance(j) / j.goal).clamp(0, 1),
-                                ),
-                              Text('Goal ${show(j.goal)}'),
-                            ] else
-                              const Text('Open-ended'),
-                            if (j.deadline.isNotEmpty)
-                              Text('Target date · ${j.deadline}'),
-                            _gap,
-                            if (!hidden && j.goal > 0)
-                              Text(
-                                balance(j) >= j.goal
-                                    ? 'Goal reached'
-                                    : '${show(j.goal - balance(j))} to go',
-                              ),
-                            if (j.deadline.isNotEmpty &&
-                                j.deadline.compareTo(manilaDay()) < 0 &&
-                                (j.goal == 0 || balance(j) < j.goal))
-                              const Text(
-                                'Keep saving. Extend or remove your deadline in Edit target.',
-                              ),
-                            if (g.archived(j))
-                              OutlinedButton(
-                                onPressed: () => configure(j, archive: false),
-                                child: const Text('Reopen'),
-                              )
-                            else ...[
-                              if (tab == 'Jars')
-                                FilledButton(
-                                  onPressed: () => deposit(j),
-                                  child: const Text('Maghulog'),
-                                ),
-                              OutlinedButton(
-                                onPressed: balance(j) == 0
-                                    ? null
-                                    : () => deposit(j, withdraw: true),
-                                child: const Text('Withdraw'),
-                              ),
-                              ExpansionTile(
-                                tilePadding: EdgeInsets.zero,
-                                title: const Text('Jar settings'),
-                                children: [
-                                  if (active.first.id != j.id)
-                                    TextButton(
-                                      onPressed: () =>
-                                          configure(j, first: true),
-                                      child: const Text(
-                                        'Pin first and use by default',
-                                      ),
-                                    ),
-                                  if (!hidden)
-                                    TextButton(
-                                      onPressed: () => editGoal(j),
-                                      child: const Text('Edit target'),
-                                    ),
-                                  TextButton(
-                                    onPressed: () =>
-                                        configure(j, archive: true),
-                                    child: const Text('Archive jar'),
-                                  ),
-                                ],
-                              ),
-                            ],
-                            if (!hidden)
-                              ExpansionTile(
-                                tilePadding: EdgeInsets.zero,
-                                title: const Text('Jar stats'),
-                                children: [
-                                  Stats([
-                                    openingEntry(j),
-                                    ...entries.where((e) => e.jarId == j.id),
-                                  ]),
-                                ],
-                              ),
-                            ExpansionTile(
-                              tilePadding: EdgeInsets.zero,
-                              title: const Text('Activity'),
-                              children: [
-                                for (final e in entries)
-                                  if (e.jarId == j.id)
-                                    ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      title: Text(
-                                        '${e.type == 'withdrawal' ? '−' : '+'}${show(int.parse(e.amountMinor))}',
-                                      ),
-                                      subtitle: Text(
-                                        [
-                                          manilaDay(
-                                            DateTime.fromMillisecondsSinceEpoch(
-                                              int.parse(e.effectiveAt),
-                                            ),
-                                          ),
-                                          if (e.note?.isNotEmpty ?? false)
-                                            e.note!,
-                                          if (e.reference?.isNotEmpty ?? false)
-                                            'Ref · ${e.reference}',
-                                        ].join('\n'),
-                                      ),
-                                    ),
-                                ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(
-                                    'Opening balance · ${show(j.opening)}',
-                                  ),
-                                  subtitle: Text(j.opened),
-                                ),
-                              ],
-                            ),
-                          ]),
-                          _gap,
-                        ],
-                      ],
+                      if (tab == 'Jars') cards(),
+                      if (tab == 'Stats')
+                        hidden
+                            ? const Text('Show amounts to view reports.')
+                            : Stats([...entries, ...jars.map(openingEntry)]),
                     ],
                     if (setup || page == 'jar')
                       Form(
@@ -710,7 +777,7 @@ class _WelcomeState extends State<Welcome> {
                                 children: [
                                   for (int i = 0; i < templates.length; i++)
                                     ChoiceChip(
-                                      avatar: Icon(_icons[i], size: 18),
+                                      avatar: Icon(jarIcons[i], size: 18),
                                       label: Text(templates[i]),
                                       selected: choice == i,
                                       onSelected: (_) => setState(() {

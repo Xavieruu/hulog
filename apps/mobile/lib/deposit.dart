@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'guest.dart';
+import 'jar_picker.dart';
 import 'models.dart' show Entry;
 import 'money.dart';
 import 'vault.dart';
@@ -11,6 +12,8 @@ class Deposit extends StatefulWidget {
   final Vault vault;
   final List<Entry> entries;
   final int total;
+  final int Function(JarData) balance;
+  final bool hidden;
   final bool withdraw;
   const Deposit({
     super.key,
@@ -19,6 +22,8 @@ class Deposit extends StatefulWidget {
     required this.vault,
     required this.entries,
     required this.total,
+    required this.balance,
+    required this.hidden,
     this.withdraw = false,
   });
   @override
@@ -26,6 +31,11 @@ class Deposit extends StatefulWidget {
 }
 
 class _DepositState extends State<Deposit> {
+  late JarData destination = widget.jar;
+  late final jars = widget.guest.jars
+      .where((j) => !widget.guest.archived(j))
+      .map(widget.guest.display)
+      .toList();
   final id = guestId();
   final stack = <int>[];
   final custom = TextEditingController(),
@@ -43,7 +53,7 @@ class _DepositState extends State<Deposit> {
   int get amount => sumMinor(stack);
   bool get repeated => widget.entries.any(
     (e) =>
-        e.jarId == widget.jar.id &&
+        e.jarId == destination.id &&
         (e.type == 'withdrawal') == widget.withdraw &&
         e.amountMinor == amount.toString() &&
         DateTime.now().millisecondsSinceEpoch - int.parse(e.recordedAt) < 60000,
@@ -80,7 +90,7 @@ class _DepositState extends State<Deposit> {
         return;
       }
       if (amount == 0 ||
-          date.compareTo(widget.jar.opened) < 0 ||
+          date.compareTo(destination.opened) < 0 ||
           date.compareTo(manilaDay()) > 0) {
         setState(() => error = 'Check the amount and contribution date.');
         return;
@@ -131,7 +141,7 @@ class _DepositState extends State<Deposit> {
       }
       final Entry entry = (
         id: id,
-        jarId: widget.jar.id,
+        jarId: destination.id,
         type: widget.withdraw ? 'withdrawal' : 'deposit',
         amountMinor: '$amount',
         recorderId: 'guest',
@@ -166,7 +176,7 @@ class _DepositState extends State<Deposit> {
     final picked = await showDatePicker(
       context: context,
       initialDate: DateTime.parse(date),
-      firstDate: DateTime.parse(widget.jar.opened),
+      firstDate: DateTime.parse(destination.opened),
       lastDate: DateTime.parse(manilaDay()),
     );
     if (picked != null && mounted) {
@@ -195,7 +205,7 @@ class _DepositState extends State<Deposit> {
               : 100,
           decoration: InputDecoration(
             labelText: label,
-            border: const OutlineInputBorder(),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
         );
     return PopScope(
@@ -221,7 +231,9 @@ class _DepositState extends State<Deposit> {
                           : widget.withdraw
                           ? 'Withdraw'
                           : 'Maghulog',
-                      style: text.titleLarge,
+                      style: text.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -241,7 +253,35 @@ class _DepositState extends State<Deposit> {
                   child: const Text('Cancel'),
                 ),
               ] else ...[
-                Text(widget.jar.name, textAlign: TextAlign.center),
+                JarPicker(
+                  destination,
+                  widget.withdraw || busy || jars.length < 2
+                      ? null
+                      : () async {
+                          FocusScope.of(context).unfocus();
+                          final jar = await chooseJar(
+                            context,
+                            jars,
+                            destination,
+                            widget.balance,
+                            widget.hidden,
+                          );
+                          if (!mounted ||
+                              jar == null ||
+                              jar.id == destination.id) {
+                            return;
+                          }
+                          update(() {
+                            destination = jar;
+                            if (date.compareTo(jar.opened) < 0) {
+                              date = jar.opened;
+                              error = 'Date adjusted to the opening date of this jar.';
+                            }
+                          });
+                        },
+                  withdraw: widget.withdraw,
+                ),
+                gap,
                 Semantics(
                   liveRegion: true,
                   child: Text(
@@ -251,21 +291,42 @@ class _DepositState extends State<Deposit> {
                   ),
                 ),
                 gap,
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final n in widget.guest.presets)
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(86, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                        onPressed: () => add(n),
-                        child: Text(formatMinor(n)),
-                      ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final columns = box.maxWidth < 260 ? 2 : 3;
+                    final colors = Theme.of(context).colorScheme;
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final n in widget.guest.presets)
+                          SizedBox(
+                            width: (box.maxWidth - 8 * (columns - 1)) / columns,
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: stack.contains(n)
+                                    ? colors.secondaryContainer
+                                    : colors.surface,
+                                foregroundColor: colors.onSurface,
+                                side: BorderSide(
+                                  color: stack.contains(n)
+                                      ? colors.primary
+                                      : colors.outlineVariant,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                              ),
+                              onPressed: busy ? null : () => add(n),
+                              child: Text(
+                                formatMinor(n),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
@@ -318,7 +379,7 @@ class _DepositState extends State<Deposit> {
                   ),
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
-                  title: const Text('Date, private note and reference'),
+                  title: const Text('Date, note & reference'),
                   children: [
                     TextButton(
                       onPressed: widget.withdraw ? null : pick,
@@ -358,6 +419,15 @@ class _DepositState extends State<Deposit> {
                   ),
                 ),
               gap,
+              if (!editing && amount > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    '${widget.withdraw ? "From" : "To"} · ${destination.name}',
+                    textAlign: TextAlign.center,
+                    style: text.labelLarge,
+                  ),
+                ),
               FilledButton(
                 onPressed: busy || (!editing && amount == 0) ? null : confirm,
                 child: Text(

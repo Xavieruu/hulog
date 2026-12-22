@@ -28,18 +28,26 @@ void main() {
               [...entries, ...entries],
               (j) => chosen = j,
               false,
+              total: 0,
+              balance: (_) => 0,
+              toggle: () {},
+              cards: const SizedBox(),
             ),
           ),
         ),
       ),
     );
-    expect(find.text('Jar 1'), findsOneWidget);
-    expect(find.text('Jar 2'), findsOneWidget);
-    expect(find.text('Jar 3'), findsNothing);
+    expect(find.text('Jar 0'), findsOneWidget);
     expect(find.byType(ListTile), findsNWidgets(5));
-    expect(find.byType(FilledButton), findsOneWidget);
+    expect(find.text('Maghulog'), findsOneWidget);
     await t.tap(find.text('Maghulog'));
     expect(chosen, jars.first);
+    await t.tap(find.text('Jar 0'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Jar 3'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Maghulog'));
+    expect(chosen, jars.last);
     await t.tap(find.text('See all'));
     await t.pumpAndSettle();
     expect(find.byType(ListTile), findsNWidgets(6));

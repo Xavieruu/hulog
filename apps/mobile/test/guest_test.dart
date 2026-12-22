@@ -74,7 +74,7 @@ void main() {
     await tap('Travel');
     await tap('Create jar');
     expect(find.text('Hi, Ana'), findsOneWidget);
-    expect(find.text('Travel'), findsOneWidget);
+    expect(find.text('Travel'), findsNWidgets(2));
     expect(find.text('₱0'), findsNWidgets(2));
     await t.pumpWidget(const SizedBox());
   });

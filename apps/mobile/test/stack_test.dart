@@ -34,6 +34,8 @@ void main() {
     Future<void> tap(String name) async {
       final item = name.startsWith('₱')
           ? find.widgetWithText(OutlinedButton, name)
+          : name == 'Add'
+          ? find.widgetWithText(TextButton, 'Add')
           : find.text(name).first;
       await t.ensureVisible(item);
       await t.pumpAndSettle();
@@ -97,7 +99,8 @@ void main() {
     await tap('Confirm ₱100');
     expect(find.text('₱500.01'), findsNWidgets(2));
     await tap('Jars');
-    await tap('Jar settings');
+    await t.tap(find.byTooltip('Jar settings for Trip'));
+    await t.pumpAndSettle();
     await tap('Archive jar');
     await tap('Reopen');
     await tap('Home');

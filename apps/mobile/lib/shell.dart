@@ -59,11 +59,33 @@ ThemeData theme(bool night) {
       bodyMedium: TextStyle(fontSize: size.body),
       bodySmall: TextStyle(color: c.muted, fontSize: size.secondary),
     ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: c.primary,
         foregroundColor: c.onPrimary,
-        side: BorderSide(color: c.accent),
+        side: BorderSide.none,
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
+        ),
         minimumSize: const Size(0, 50),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -101,7 +123,7 @@ class _ShellState extends State<Shell> {
               return Welcome(
                 art: CustomPaint(
                   size: const Size(180, 180),
-                  painter: _JarArt(c.accent, c.soft, c.onPrimary, c.primary),
+                  painter: JarArt(c.accent, c.soft, c.onPrimary, c.primary),
                 ),
                 mode: mode,
                 prefs: widget.prefs,
@@ -669,9 +691,9 @@ class _DepositState extends State<_Deposit> {
   }
 }
 
-class _JarArt extends CustomPainter {
+class JarArt extends CustomPainter {
   final Color stroke, fill, base, coin;
-  _JarArt(this.stroke, this.fill, this.base, this.coin);
+  JarArt(this.stroke, this.fill, this.base, this.coin);
   @override
   void paint(Canvas canvas, Size size) {
     final pen = Paint()
@@ -707,5 +729,5 @@ class _JarArt extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_JarArt old) => old.stroke != stroke;
+  bool shouldRepaint(JarArt old) => old.stroke != stroke;
 }

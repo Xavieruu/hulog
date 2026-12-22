@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'guest.dart';
+import 'jar_picker.dart';
 import 'models.dart' show Entry;
 import 'money.dart';
 import 'period.dart';
@@ -30,16 +31,37 @@ class Dashboard extends StatefulWidget {
   final List<Entry> entries;
   final ValueChanged<JarData> open;
   final bool hidden;
-  const Dashboard(this.jars, this.entries, this.open, this.hidden, {super.key});
+  final int total;
+  final int Function(JarData) balance;
+  final VoidCallback toggle;
+  final Widget cards;
+  final Widget? art;
+  const Dashboard(
+    this.jars,
+    this.entries,
+    this.open,
+    this.hidden, {
+    super.key,
+    required this.total,
+    required this.balance,
+    required this.toggle,
+    required this.cards,
+    this.art,
+  });
   @override
   State<Dashboard> createState() => _DashboardState();
 }
 
 class _DashboardState extends State<Dashboard> {
+  String? choice;
   bool all = false;
   @override
   Widget build(BuildContext context) {
     final jars = widget.jars, entries = widget.entries;
+    final selected =
+        jars.where((j) => j.id == choice).firstOrNull ?? jars.firstOrNull;
+    final colors = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     final range = calendar(manilaDay(), 'month');
     final flow = summarize(
       entries,
@@ -47,38 +69,112 @@ class _DashboardState extends State<Dashboard> {
       to: range.to,
       local: true,
     ).net;
+    final hidden = widget.hidden;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!widget.hidden) Text('Net flow this month · ${cashFlow(flow)}'),
-        if (jars.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: () => widget.open(jars.first),
-            child: const Text('Maghulog'),
+        Container(
+          decoration: BoxDecoration(
+            color: colors.secondaryContainer,
+            borderRadius: BorderRadius.circular(24),
           ),
-          if (jars.length > 1)
-            Wrap(
-              children: [
-                for (final j in jars.skip(1).take(2))
-                  TextButton(
-                    onPressed: () => widget.open(j),
-                    child: Text(j.name),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Personal balance',
+                                style: text.labelLarge,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: hidden ? 'Show amounts' : 'Hide amounts',
+                              onPressed: widget.toggle,
+                              icon: Icon(
+                                hidden
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                                size: 19,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              hidden ? '••••' : formatMinor(widget.total),
+                              style: text.headlineLarge,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        if (!hidden)
+                          Text(
+                            '${flow > 0 ? '+' : ''}${cashFlow(flow)} net this month',
+                            style: text.bodySmall?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
+                  if (widget.art != null &&
+                      MediaQuery.sizeOf(context).width >= 350 &&
+                      MediaQuery.textScalerOf(context).scale(16) < 20 &&
+                      (hidden || formatMinor(widget.total).length < 10))
+                    SizedBox.square(
+                      dimension: 88,
+                      child: FittedBox(child: widget.art),
+                    ),
+                ],
+              ),
+              if (selected != null) ...[
+                const SizedBox(height: 18),
+                JarPicker(
+                  selected,
+                  jars.length < 2
+                      ? null
+                      : () async {
+                          final next = await chooseJar(
+                            context,
+                            jars,
+                            selected,
+                            widget.balance,
+                            hidden,
+                          );
+                          if (mounted && next != null) {
+                            setState(() => choice = next.id);
+                          }
+                        },
+                ),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: () => widget.open(selected),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Maghulog'),
+                ),
               ],
-            ),
-          if (jars.length > 1) Text('Preferred jar · ${jars.first.name}'),
-        ],
+            ],
+          ),
+        ),
+        widget.cards,
         if (entries.isNotEmpty) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(
-                child: Text(
-                  'Recent activity',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
+              Expanded(child: Text('Recent activity', style: text.titleMedium)),
               if (entries.length > 5)
                 TextButton(
                   onPressed: () => setState(() => all = !all),
@@ -89,18 +185,24 @@ class _DashboardState extends State<Dashboard> {
           for (final e in entries.take(all ? entries.length : 5))
             ListTile(
               contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                e.type == 'withdrawal'
+                    ? Icons.north_east_rounded
+                    : Icons.south_west_rounded,
+                color: e.type == 'withdrawal'
+                    ? colors.onSurfaceVariant
+                    : colors.primary,
+              ),
               title: Text(
                 jars.where((j) => j.id == e.jarId).firstOrNull?.name ??
                     'Archived jar',
               ),
               subtitle: Text(localDay(e.recordedAt)),
               trailing: Text(
-                widget.hidden
+                hidden
                     ? '••••'
-                    : cashFlow(
-                        int.parse(e.amountMinor) *
-                            (e.type == 'withdrawal' ? -1 : 1),
-                      ),
+                    : '${e.type == 'withdrawal' ? '−' : '+'}${formatMinor(int.parse(e.amountMinor))}',
+                style: text.labelLarge,
               ),
             ),
         ],
