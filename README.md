@@ -4,7 +4,7 @@
 
 Hulog is a personal and shared savings tracker for Philippine pesos. Record money you set aside, see who contributed and follow progress toward a goal. Hulog does not hold or transfer money.
 
-**Current milestone** · [Phase 5 withdrawals and corrections](docs/phases/phase-5/README.md). Unlock Account and open a shared jar to review its history, correct entries and manage withdrawals. Open the root page for real local data. The development-only `/home` preview uses sample records.
+**Current milestone** · [Phase 6 dashboards and reports](docs/phases/phase-6/README.md). Choose Stats for personal reports or unlock Account and open a shared jar for contribution shares. Open the root page for real local data. The development-only `/home` preview uses sample records.
 
 ## Roadmap
 
@@ -15,9 +15,9 @@ Hulog is a personal and shared savings tracker for Philippine pesos. Record mone
 | [Phase 2](docs/phases/phase-2/README.md) | Offline personal savings | 6–9 | Offline flow verified locally |
 | [Phase 3](docs/phases/phase-3/README.md) | Accounts and encrypted sync | 10–15 | Local interoperability verified |
 | [Phase 4](docs/phases/phase-4/README.md) | Shared spaces | 16–18 | Locally verified |
-| [Phase 5](docs/phases/phase-5/README.md) | Withdrawals and corrections | 19–21 | Shared flow tested locally |
-| [Phase 6](docs/phases/phase-6/README.md) | Dashboards and reports | 22–24 | Next |
-| [Phase 7](docs/phases/phase-7/README.md) | Data lifecycle and notifications | 25–30 | Planned |
+| [Phase 5](docs/phases/phase-5/README.md) | Withdrawals and corrections | 19–21 | Reviewed with offline withdrawals |
+| [Phase 6](docs/phases/phase-6/README.md) | Dashboards and reports | 22–24 | Locally verified |
+| [Phase 7](docs/phases/phase-7/README.md) | Data lifecycle and notifications | 25–30 | Next |
 | [Phase 8](docs/phases/phase-8/README.md) | Private beta verification | 31–32 | Planned |
 | [Release 1.1](docs/phases/v1-1/README.md) | Advanced reporting | 33–35 | Planned |
 | [Release 1.2](docs/phases/v1-2/README.md) | Savings insights and motion | 36 | Planned |
