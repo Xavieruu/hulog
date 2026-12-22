@@ -106,7 +106,12 @@ class _DepositState extends State<Deposit> {
         }
         final g = widget.guest;
         await widget.vault.saveProfile(
-          Guest(g.nickname, jars: g.jars, presets: values),
+          Guest(
+            g.nickname,
+            settings: g.settings,
+            jars: g.jars,
+            presets: values,
+          ),
         );
         g.presets
           ..clear()

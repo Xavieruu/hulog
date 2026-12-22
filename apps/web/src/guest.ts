@@ -5,6 +5,7 @@ export const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slic
 export type PersonalJar = ReturnType<typeof makeJar>
 export type Guest = {
   archived?: boolean
+  settings?: Record<string, { goal: number; deadline: string; archived: boolean }>
   nickname: string
   space: 'Personal'
   currency: 'PHP'

@@ -29,11 +29,26 @@ class Guest {
   final space = 'Personal', currency = 'PHP';
   final List<JarData> jars;
   final List<int> presets;
-  Guest(this.nickname, {List<JarData>? jars, List<int>? presets})
-    : jars = jars ?? [],
-      presets = presets ?? [2000, 5000, 10000, 20000, 50000, 100000];
+  final Map<String, dynamic> settings;
+  JarData display(JarData j) => JarData(
+    j.id,
+    j.name,
+    settings[j.id]?['goal'] ?? j.goal,
+    j.opening,
+    j.opened,
+    settings[j.id]?['deadline'] ?? j.deadline,
+  );
+  bool archived(JarData j) => settings[j.id]?['archived'] == true;
+  Guest(
+    this.nickname, {
+    this.settings = const {},
+    List<JarData>? jars,
+    List<int>? presets,
+  }) : jars = jars ?? [],
+       presets = presets ?? [2000, 5000, 10000, 20000, 50000, 100000];
   Map<String, dynamic> toJson() => {
     'nickname': nickname,
+    'settings': settings,
     'jars': jars,
     'presets': presets,
     'space': space,
@@ -41,6 +56,7 @@ class Guest {
   };
   factory Guest.fromJson(Map<String, dynamic> m) => Guest(
     m['nickname'],
+    settings: m['settings'] ?? const {},
     jars: [for (final j in m['jars']) JarData.fromJson(j)],
     presets: List<int>.from(m['presets']),
   );

@@ -1,5 +1,6 @@
 'use client'
 import { Recovery, enabled } from './recovery'
+import { Dashboard, Stats, opening } from './dashboard'
 import { Deposit } from './deposit'
 import type { Entry } from '../../../contracts/models'
 import type { PersonalJar } from './guest'
@@ -18,7 +19,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react'
-import { formatMinor, sumMinor } from '../../../packages/core/src/money'
+import { parseMinor, formatMinor, sumMinor } from '../../../packages/core/src/money'
 import { makeJar, newProfile, templates, today, type Guest } from './guest'
 import {
   openGuestVault,
@@ -62,6 +63,7 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
     return () => window.removeEventListener('hashchange', join)
   }, [])
   const [entries, setEntries] = useState<Entry[]>([])
+  const [tab, setTab] = useState('Home')
   const [withdraw, setWithdraw] = useState(false)
   const [dest, select] = useState<PersonalJar>()
   const balance = (j: PersonalJar) =>
@@ -221,6 +223,21 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
   )
   if (step === 'home' && guest) {
     const total = sumMinor(guest.jars.map(balance))
+    const jars = guest.jars.map((j) => ({ ...j, archived: false, ...guest.settings?.[j.id] }))
+    const active = jars.filter((j) => !j.archived)
+    async function update(next: Guest) {
+      if (!ctx || busy) return
+      setBusy(true)
+      try {
+        await saveProfile(ctx, next)
+        setGuest(next)
+        fail('')
+      } catch {
+        fail('Could not save jar settings. Reload and try again.')
+      } finally {
+        setBusy(false)
+      }
+    }
     return (
       <main className="personal">
         <div className="tools">
@@ -245,95 +262,216 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
           </div>
           <strong>{show(total)}</strong>
         </section>
-        <div className="tools">
-          <h2>Ipon Jars</h2>
-          {guest.jars.length > 0 && (
-            <button onClick={() => go('jar')}>
-              <Plus size={18} />
-              New jar
-            </button>
-          )}
-        </div>
-        {!guest.jars.length && (
+        {alert}
+        {!!jars.length && (
+          <nav className="reportsNav" aria-label="Savings">
+            {['Home', 'Jars', 'Stats'].map((t) => (
+              <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+                {t}
+              </button>
+            ))}
+          </nav>
+        )}
+        {tab === 'Home' && !!jars.length && (
+          <Dashboard
+            entries={entries}
+            jars={active}
+            hidden={hidden}
+            open={(j) => {
+              setWithdraw(false)
+              select(j)
+            }}
+          />
+        )}
+        {tab === 'Stats' ? (
+          hidden ? (
+            <p>Show amounts to view reports.</p>
+          ) : (
+            <Stats entries={[...entries, ...jars.map(opening)]} />
+          )
+        ) : (
           <>
-            <p>Create your first jar to start recording savings.</p>
-            <button className="primary" onClick={() => go('jar')}>
-              Create a jar
-            </button>
+            <div className="tools">
+              <h2>Ipon Jars</h2>
+              {guest.jars.length > 0 && (
+                <button onClick={() => go('jar')}>
+                  <Plus size={18} />
+                  New jar
+                </button>
+              )}
+            </div>
+            {!guest.jars.length && (
+              <>
+                <p>Create your first jar to start recording savings.</p>
+                <button className="primary" onClick={() => go('jar')}>
+                  Create a jar
+                </button>
+              </>
+            )}
+            <div className="jarList">
+              {(tab === 'Home' ? active.slice(0, 3) : jars).map((j) => {
+                const settings = (goal: number, deadline: string, archived: boolean) =>
+                  update({
+                    ...guest,
+                    settings: { ...guest.settings, [j.id]: { goal, deadline, archived } },
+                  })
+                const Icon = symbols[templates.indexOf(j.name)] ?? PiggyBank
+                return (
+                  <section className="personalJar" key={j.id}>
+                    <div className="tools">
+                      <i>
+                        <Icon aria-hidden />
+                      </i>
+                      <h2>{j.name}</h2>
+                    </div>
+                    <b>{show(balance(j))}</b>
+                    {j.goal > 0 ? (
+                      <>
+                        {!hidden && (
+                          <progress
+                            aria-label={j.name + ' progress'}
+                            max={j.goal}
+                            value={Math.min(j.goal, balance(j))}
+                          />
+                        )}
+                        <small>Goal {show(j.goal)}</small>
+                      </>
+                    ) : (
+                      <small>Open-ended</small>
+                    )}
+                    {j.deadline && <small>Target date · {dayLabel(j.deadline)}</small>}
+                    {!hidden && j.goal > 0 && (
+                      <small>
+                        {balance(j) >= j.goal
+                          ? 'Goal reached'
+                          : show(j.goal - balance(j)) + ' to go'}
+                      </small>
+                    )}
+                    {j.deadline && j.deadline < today() && (!j.goal || balance(j) < j.goal) && (
+                      <p>You can keep saving. Extend or remove the deadline in settings.</p>
+                    )}
+                    {j.archived ? (
+                      <button disabled={busy} onClick={() => settings(j.goal, j.deadline, false)}>
+                        Reopen
+                      </button>
+                    ) : (
+                      <>
+                        {tab === 'Jars' && (
+                          <button
+                            onClick={() => {
+                              setWithdraw(false)
+                              select(j)
+                            }}
+                          >
+                            Maghulog
+                          </button>
+                        )}
+                        <button
+                          disabled={!balance(j)}
+                          onClick={() => {
+                            setWithdraw(true)
+                            select(j)
+                          }}
+                        >
+                          Withdraw
+                        </button>
+                        <details>
+                          <summary>Jar settings</summary>
+                          {active[0]?.id !== j.id && (
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                update({
+                                  ...guest,
+                                  jars: [
+                                    ...guest.jars.filter((x) => x.id === j.id),
+                                    ...guest.jars.filter((x) => x.id !== j.id),
+                                  ],
+                                })
+                              }
+                            >
+                              Pin first and use by default
+                            </button>
+                          )}
+                          {!hidden && (
+                            <form
+                              key={j.goal + j.deadline}
+                              onSubmit={(e) => {
+                                e.preventDefault()
+                                const f = new FormData(e.currentTarget),
+                                  raw = String(f.get('goal')).trim(),
+                                  n = parseMinor(raw)
+                                if (raw && !n.ok) {
+                                  fail('Enter a positive peso goal or leave it blank.')
+                                  return
+                                }
+                                void settings(n.ok ? n.value : 0, String(f.get('deadline')), false)
+                              }}
+                            >
+                              <label>
+                                Goal in pesos
+                                <input
+                                  name="goal"
+                                  inputMode="decimal"
+                                  defaultValue={j.goal ? j.goal / 100 : ''}
+                                />
+                              </label>
+                              <label>
+                                Deadline
+                                <input
+                                  type="date"
+                                  min={j.opened}
+                                  name="deadline"
+                                  defaultValue={j.deadline}
+                                />
+                              </label>
+                              <button disabled={busy}>Save target</button>
+                            </form>
+                          )}
+                          <button
+                            disabled={busy}
+                            onClick={() => settings(j.goal, j.deadline, true)}
+                          >
+                            Archive jar
+                          </button>
+                        </details>
+                      </>
+                    )}
+                    {!hidden && (
+                      <details>
+                        <summary>Jar stats</summary>
+                        <Stats entries={[opening(j), ...entries.filter((e) => e.jarId === j.id)]} />
+                      </details>
+                    )}
+                    <details>
+                      <summary>Activity</summary>
+                      {entries
+                        .filter((e) => e.jarId === j.id)
+                        .map((e) => (
+                          <p key={e.id}>
+                            {e.type === 'withdrawal' ? '−' : '+'}
+                            {show(Number(e.amountMinor))}
+                            <small>
+                              {new Date(Number(e.effectiveAt)).toLocaleDateString('en-PH', {
+                                timeZone: 'Asia/Manila',
+                                dateStyle: 'medium',
+                              })}
+                            </small>
+                            {e.note && <small>{e.note}</small>}
+                            {e.reference && <small>Ref · {e.reference}</small>}
+                          </p>
+                        ))}
+                      <p>
+                        Opening balance · {show(j.opening)}
+                        <small>{dayLabel(j.opened)}</small>
+                      </p>
+                    </details>
+                  </section>
+                )
+              })}
+            </div>
           </>
         )}
-        <div className="jarList">
-          {guest.jars.map((j) => {
-            const Icon = symbols[templates.indexOf(j.name)] ?? PiggyBank
-            return (
-              <section className="personalJar" key={j.id}>
-                <div className="tools">
-                  <i>
-                    <Icon aria-hidden />
-                  </i>
-                  <h2>{j.name}</h2>
-                </div>
-                <b>{show(balance(j))}</b>
-                {j.goal > 0 ? (
-                  <>
-                    {!hidden && (
-                      <progress
-                        aria-label={j.name + ' progress'}
-                        max={j.goal}
-                        value={Math.min(j.goal, balance(j))}
-                      />
-                    )}
-                    <small>Goal {show(j.goal)}</small>
-                  </>
-                ) : (
-                  <small>Open-ended</small>
-                )}
-                {j.deadline && <small>Target date · {dayLabel(j.deadline)}</small>}
-                <button
-                  className="primary"
-                  onClick={() => {
-                    setWithdraw(false)
-                    select(j)
-                  }}
-                >
-                  Maghulog
-                </button>
-                <button
-                  disabled={!balance(j)}
-                  onClick={() => {
-                    setWithdraw(true)
-                    select(j)
-                  }}
-                >
-                  Withdraw
-                </button>
-                <details>
-                  <summary>Activity</summary>
-                  {entries
-                    .filter((e) => e.jarId === j.id)
-                    .map((e) => (
-                      <p key={e.id}>
-                        {e.type === 'withdrawal' ? '−' : '+'}
-                        {show(Number(e.amountMinor))}
-                        <small>
-                          {new Date(Number(e.effectiveAt)).toLocaleDateString('en-PH', {
-                            timeZone: 'Asia/Manila',
-                            dateStyle: 'medium',
-                          })}
-                        </small>
-                        {e.note && <small>{e.note}</small>}
-                        {e.reference && <small>Ref · {e.reference}</small>}
-                      </p>
-                    ))}
-                  <p>
-                    Opening balance · {show(j.opening)}
-                    <small>{dayLabel(j.opened)}</small>
-                  </p>
-                </details>
-              </section>
-            )
-          })}
-        </div>
         {dest && (
           <Deposit
             ctx={ctx}

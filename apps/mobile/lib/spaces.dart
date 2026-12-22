@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'history.dart';
+import 'dashboard.dart';
+import 'ledger.dart' show JarLedger;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -399,8 +401,13 @@ class _SpacesState extends State<Spaces> {
         style: Theme.of(context).textTheme.titleMedium,
       ),
       Text(
-        formatMinor(sumMinor(l.jars.map<int>((j) => j['total']))),
+        'Collective balance · ${formatMinor(sumMinor(l.jars.map<int>((j) => j['total'])))}',
         style: Theme.of(context).textTheme.headlineMedium,
+      ),
+      Text(
+        "My gross contributions · ${formatMinor(sumMinor([for (final j in l.jars)
+          for (final e in (j['ledger'] as JarLedger).value)
+            if (e.status == 'POSTED' && e.type == 'deposit' && e.contributorId == v.s['actor']) int.parse(e.amountMinor)]))}",
       ),
       if (!v.ready)
         const Text('Waiting for the owner to refresh the shared keys.'),
@@ -445,6 +452,18 @@ class _SpacesState extends State<Spaces> {
                   onPressed: canPost ? () => deposit(v, j) : null,
                   child: const Text('Maghulog'),
                 ),
+        ),
+        ExpansionTile(
+          key: ValueKey('report-${j['id']}'),
+          title: Text("Stats · ${j['name']}"),
+          tilePadding: EdgeInsets.zero,
+          children: [
+            Stats(
+              (j['ledger'] as JarLedger).value,
+              actor: v.s['actor'],
+              label: label,
+            ),
+          ],
         ),
         ExpansionTile(
           key: ValueKey(j['id']),

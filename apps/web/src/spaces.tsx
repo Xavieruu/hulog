@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { Users, RefreshCw } from 'lucide-react'
 import { ApiError } from './deviceKeys'
 import type { Unlocked } from './recovery'
+import { Stats, cash } from './dashboard'
 import { History } from './history'
 import {
   LedgerError,
@@ -231,7 +232,25 @@ export function Spaces({ active }: { active: Unlocked }) {
               <small>
                 {v.name} · {v.dir.items.length}/20 members
               </small>
+              <small>Collective balance</small>
               <h3>{formatMinor(v.jars.reduce((n, j) => n + j.total, 0))}</h3>
+              <p>
+                My gross contributions ·{' '}
+                {cash(
+                  v.jars
+                    .flatMap((j) => j.ledger.value)
+                    .reduce(
+                      (sum, e) =>
+                        sum +
+                        (e.status === 'POSTED' &&
+                        e.type === 'deposit' &&
+                        e.contributorId === s.actor
+                          ? Number(e.amountMinor)
+                          : 0),
+                      0,
+                    ),
+                )}
+              </p>
               {!v.ready && <p>Waiting for the owner to refresh the shared keys.</p>}
             </div>
             {manage(s.role) && (
@@ -423,6 +442,10 @@ export function Spaces({ active }: { active: Unlocked }) {
                     </button>
                   </form>
                 )}
+                <details>
+                  <summary>Jar stats</summary>
+                  <Stats entries={j.ledger.value} actor={s.actor} label={label} />
+                </details>
                 <History
                   ledger={j.ledger}
                   actor={s.actor}

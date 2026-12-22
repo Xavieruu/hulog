@@ -10,27 +10,68 @@
 .personal.narrow {
   max-width: 38rem;
 }
-.sharedPanel, .sharedPanel fieldset, .invitation {
-  display:grid;
-  grid-template-columns:minmax(0,1fr);
-  gap:1rem;
-  min-width:0;
-  border:0;
-  padding:0;
-  margin:0;
+.sharedPanel,
+.sharedPanel fieldset,
+.invitation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
 }
-.sharedPanel { border-block:1px solid var(--line); padding-block:1rem }
-.sharedPanel h2,.sharedPanel h3 { margin:0 }
-.sharedPanel summary { padding:0.9rem 0; cursor:pointer; font-weight:650 }
-.sharedPanel details {border-bottom:1px solid var(--line)}
-.sharedPanel form { padding-block:0.75rem }
-.sharedPanel .fund h3 { font-size:2rem; margin-top:0.35rem }
-.sharedPanel input[type=checkbox] { width:1.2rem; min-height:1.2rem; vertical-align:middle }
-.sharedPanel i {display:inline-block;width:0.85rem;height:0.85rem;border-radius:50%;margin-right:0.4rem}
-.invitation {justify-items:center;gap:0.5rem}
-.invitation strong {letter-spacing:0.14em; font-size:1.4rem}
-.sharedPanel button:not(.primary) {background:var(--soft);border-radius:0.85rem;color:var(--ink)}
-.sharedPanel button:disabled {opacity:.6}
+.sharedPanel {
+  border-block: 1px solid var(--line);
+  padding-block: 1rem;
+}
+.sharedPanel h2,
+.sharedPanel h3 {
+  margin: 0;
+}
+.sharedPanel summary {
+  padding: 0.9rem 0;
+  cursor: pointer;
+  font-weight: 650;
+}
+.sharedPanel details {
+  border-bottom: 1px solid var(--line);
+}
+.sharedPanel form {
+  padding-block: 0.75rem;
+}
+.sharedPanel .fund h3 {
+  font-size: 2rem;
+  margin-top: 0.35rem;
+}
+.sharedPanel input[type='checkbox'] {
+  width: 1.2rem;
+  min-height: 1.2rem;
+  vertical-align: middle;
+}
+.sharedPanel i {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  margin-right: 0.4rem;
+}
+.invitation {
+  justify-items: center;
+  gap: 0.5rem;
+}
+.invitation strong {
+  letter-spacing: 0.14em;
+  font-size: 1.4rem;
+}
+.sharedPanel button:not(.primary) {
+  background: var(--soft);
+  border-radius: 0.85rem;
+  color: var(--ink);
+}
+.sharedPanel button:disabled {
+  opacity: 0.6;
+}
 .personal form,
 .personalJar {
   display: grid;
@@ -238,4 +279,95 @@
     border-radius: 1.25rem 1.25rem 0 0;
     padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
   }
+}
+
+.reportsNav {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.reportsNav button {
+  flex: 1;
+  border-bottom: 3px solid transparent;
+}
+.reportsNav [aria-pressed='true'],
+.report [aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+.recent .tools + .tools {
+  border-top: 1px solid var(--line);
+  padding-block: 0.8rem;
+}
+.report {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 1rem;
+}
+.personal .report strong,
+.personal .recent strong {
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+.personal .tools button.primary {
+  color: var(--onPrimary);
+}
+.personal .reportsNav button {
+  justify-content: center;
+  font-size: 1rem;
+}
+.personal .report .tools:has([aria-label='Earlier period']) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.25rem;
+  text-align: center;
+}
+.report svg[role='img'] {
+  height: auto;
+  aspect-ratio: 8/3;
+  width: 100%;
+  color: var(--accent);
+  fill: currentColor;
+  background: repeating-linear-gradient(to top, transparent 0 24%, var(--line) 24% 24.4%);
+}
+.report dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+.report dt {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.report dd {
+  font-weight: 650;
+  font-size: 1.1rem;
+  margin: 0.25rem 0 0;
+}
+.report .ring {
+  width: min(11rem, 85%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  margin: auto;
+  mask: radial-gradient(circle, transparent 44%, black 45%);
+}
+.report button[aria-pressed='true'] {
+  background: var(--soft);
+  border-radius: 0.7rem;
+}
+.personalJar summary {
+  cursor: pointer;
+  padding: 0.8rem 0;
+  font-weight: 600;
+}
+.personalJar details {
+  border-top: 1px solid var(--line);
+}
+.personalJar .report .tools {
+  justify-content: space-between;
+  gap: 0.3rem;
 }

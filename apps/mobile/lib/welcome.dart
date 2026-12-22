@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'deposit.dart';
+import 'dashboard.dart';
 import 'models.dart' show Entry;
 import 'guest.dart';
 import 'recovery.dart';
@@ -150,6 +151,7 @@ class _WelcomeState extends State<Welcome> {
           ? Guest(name.text.trim())
           : Guest(
               guest!.nickname,
+              settings: guest!.settings,
               presets: guest!.presets,
               jars: [
                 ...guest!.jars,
@@ -199,6 +201,120 @@ class _WelcomeState extends State<Welcome> {
     });
   }
 
+  String tab = 'Home';
+  Future<void> configure(
+    JarData j, {
+    bool first = false,
+    bool? archive,
+    int? target,
+    String? due,
+  }) async {
+    if (busy) return;
+    final g = guest!;
+    final order = [...g.jars];
+    if (first) {
+      final i = order.indexWhere((x) => x.id == j.id);
+      order.insert(0, order.removeAt(i));
+    }
+    final next = Guest(
+      g.nickname,
+      presets: g.presets,
+      jars: order,
+      settings: {
+        ...g.settings,
+        j.id: {
+          'goal': target ?? j.goal,
+          'deadline': due ?? j.deadline,
+          'archived': archive ?? g.archived(j),
+        },
+      },
+    );
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await vault!.saveProfile(next);
+      if (mounted) {
+        setState(() => guest = next);
+      }
+    } catch (_) {
+      error = 'Could not save jar settings.';
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
+  }
+
+  Future<void> editGoal(JarData j) async {
+    var raw = j.goal == 0 ? '' : '${j.goal / 100}', due = j.deadline;
+    final key = GlobalKey<FormState>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, refresh) => AlertDialog(
+          title: const Text('Edit target'),
+          scrollable: true,
+          content: Form(
+            key: key,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  initialValue: raw,
+                  decoration: const InputDecoration(labelText: 'Goal in pesos'),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  onChanged: (v) => raw = v.trim(),
+                  validator: (_) => raw.isEmpty || parseMinor(raw).ok
+                      ? null
+                      : 'Enter a positive amount',
+                ),
+                TextButton(
+                  onPressed: () async {
+                    final d = await showDatePicker(
+                      context: ctx,
+                      firstDate: DateTime.parse(j.opened),
+                      lastDate: DateTime(2100, 12, 31),
+                    );
+                    if (d != null && ctx.mounted) {
+                      refresh(() => due = d.toIso8601String().substring(0, 10));
+                    }
+                  },
+                  child: Text(due.isEmpty ? 'Add deadline' : due),
+                ),
+                if (due.isNotEmpty)
+                  TextButton(
+                    onPressed: () => refresh(() => due = ''),
+                    child: const Text('Remove deadline'),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (key.currentState!.validate()) {
+                  Navigator.pop(ctx, true);
+                }
+              },
+              child: const Text('Save target'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await configure(j, target: parseMinor(raw).value ?? 0, due: due);
+    }
+  }
+
   String show(int n) => hidden ? '••••' : formatMinor(n);
   @override
   Widget build(BuildContext context) {
@@ -208,6 +324,8 @@ class _WelcomeState extends State<Welcome> {
         home = page == 'home',
         start = page == 'welcome';
     final g = guest;
+    final jars = g?.jars.map(g.display).toList() ?? <JarData>[];
+    final active = jars.where((j) => !g!.archived(j)).toList();
     final archived = widget.prefs?.getBool('guestArchived') ?? false;
     Future<void> archive(bool value) async {
       if (await widget.prefs?.setBool('guestArchived', value) != true) {
@@ -401,87 +519,166 @@ class _WelcomeState extends State<Welcome> {
                         ),
                       ], tint: true),
                       _gap,
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text('Ipon Jars', style: text.titleLarge),
-                          if (g.jars.isNotEmpty)
-                            TextButton.icon(
-                              onPressed: () => go('jar'),
-                              icon: const Icon(Icons.add),
-                              label: const Text('New jar'),
-                            ),
-                        ],
-                      ),
-                      _gap,
-                      if (g.jars.isEmpty)
-                        FilledButton(
-                          onPressed: () => go('jar'),
-                          child: const Text('Create a jar'),
-                        ),
-                      for (final j in g.jars) ...[
-                        panel([
-                          Text(j.name, style: text.titleMedium),
-                          Text(show(balance(j)), style: text.headlineMedium),
-                          if (j.goal > 0) ...[
-                            _gap,
-                            if (!hidden)
-                              LinearProgressIndicator(
-                                value: (balance(j) / j.goal).clamp(0, 1),
+                      if (jars.isNotEmpty) ...[
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final t in ['Home', 'Jars', 'Stats'])
+                              ChoiceChip(
+                                label: Text(t),
+                                selected: tab == t,
+                                onSelected: (_) => setState(() => tab = t),
                               ),
-                            Text('Goal ${show(j.goal)}'),
-                          ] else
-                            const Text('Open-ended'),
-                          if (j.deadline.isNotEmpty)
-                            Text('Target date · ${j.deadline}'),
-                          _gap,
+                          ],
+                        ),
+                        _gap,
+                        if (tab == 'Home')
+                          Dashboard(active, entries, deposit, hidden),
+                        if (tab == 'Stats')
+                          hidden
+                              ? const Text('Show amounts to view reports.')
+                              : Stats([...entries, ...jars.map(openingEntry)]),
+                        _gap,
+                      ],
+                      if (tab != 'Stats') ...[
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text('Ipon Jars', style: text.titleLarge),
+                            if (g.jars.isNotEmpty)
+                              TextButton.icon(
+                                onPressed: () => go('jar'),
+                                icon: const Icon(Icons.add),
+                                label: const Text('New jar'),
+                              ),
+                          ],
+                        ),
+                        _gap,
+                        if (g.jars.isEmpty)
                           FilledButton(
-                            onPressed: () => deposit(j),
-                            child: const Text('Maghulog'),
+                            onPressed: () => go('jar'),
+                            child: const Text('Create a jar'),
                           ),
-                          OutlinedButton(
-                            onPressed: balance(j) == 0
-                                ? null
-                                : () => deposit(j, withdraw: true),
-                            child: const Text('Withdraw'),
-                          ),
-                          ExpansionTile(
-                            tilePadding: EdgeInsets.zero,
-                            title: const Text('Activity'),
-                            children: [
-                              for (final e in entries)
-                                if (e.jarId == j.id)
-                                  ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    title: Text(
-                                      '${e.type == 'withdrawal' ? '−' : '+'}${show(int.parse(e.amountMinor))}',
-                                    ),
-                                    subtitle: Text(
-                                      [
-                                        manilaDay(
-                                          DateTime.fromMillisecondsSinceEpoch(
-                                            int.parse(e.effectiveAt),
-                                          ),
-                                        ),
-                                        if (e.note?.isNotEmpty ?? false)
-                                          e.note!,
-                                        if (e.reference?.isNotEmpty ?? false)
-                                          'Ref · ${e.reference}',
-                                      ].join('\n'),
-                                    ),
-                                  ),
-                              ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                title: Text(
-                                  'Opening balance · ${show(j.opening)}',
+                        for (final j
+                            in tab == 'Home' ? active.take(3) : jars) ...[
+                          panel([
+                            Text(j.name, style: text.titleMedium),
+                            Text(show(balance(j)), style: text.headlineMedium),
+                            if (j.goal > 0) ...[
+                              _gap,
+                              if (!hidden)
+                                LinearProgressIndicator(
+                                  value: (balance(j) / j.goal).clamp(0, 1),
                                 ),
-                                subtitle: Text(j.opened),
+                              Text('Goal ${show(j.goal)}'),
+                            ] else
+                              const Text('Open-ended'),
+                            if (j.deadline.isNotEmpty)
+                              Text('Target date · ${j.deadline}'),
+                            _gap,
+                            if (!hidden && j.goal > 0)
+                              Text(
+                                balance(j) >= j.goal
+                                    ? 'Goal reached'
+                                    : '${show(j.goal - balance(j))} to go',
+                              ),
+                            if (j.deadline.isNotEmpty &&
+                                j.deadline.compareTo(manilaDay()) < 0 &&
+                                (j.goal == 0 || balance(j) < j.goal))
+                              const Text(
+                                'Keep saving. Extend or remove your deadline in Edit target.',
+                              ),
+                            if (g.archived(j))
+                              OutlinedButton(
+                                onPressed: () => configure(j, archive: false),
+                                child: const Text('Reopen'),
+                              )
+                            else ...[
+                              if (tab == 'Jars')
+                                FilledButton(
+                                  onPressed: () => deposit(j),
+                                  child: const Text('Maghulog'),
+                                ),
+                              OutlinedButton(
+                                onPressed: balance(j) == 0
+                                    ? null
+                                    : () => deposit(j, withdraw: true),
+                                child: const Text('Withdraw'),
+                              ),
+                              ExpansionTile(
+                                tilePadding: EdgeInsets.zero,
+                                title: const Text('Jar settings'),
+                                children: [
+                                  if (active.first.id != j.id)
+                                    TextButton(
+                                      onPressed: () =>
+                                          configure(j, first: true),
+                                      child: const Text(
+                                        'Pin first and use by default',
+                                      ),
+                                    ),
+                                  if (!hidden)
+                                    TextButton(
+                                      onPressed: () => editGoal(j),
+                                      child: const Text('Edit target'),
+                                    ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        configure(j, archive: true),
+                                    child: const Text('Archive jar'),
+                                  ),
+                                ],
                               ),
                             ],
-                          ),
-                        ]),
-                        _gap,
+                            if (!hidden)
+                              ExpansionTile(
+                                tilePadding: EdgeInsets.zero,
+                                title: const Text('Jar stats'),
+                                children: [
+                                  Stats([
+                                    openingEntry(j),
+                                    ...entries.where((e) => e.jarId == j.id),
+                                  ]),
+                                ],
+                              ),
+                            ExpansionTile(
+                              tilePadding: EdgeInsets.zero,
+                              title: const Text('Activity'),
+                              children: [
+                                for (final e in entries)
+                                  if (e.jarId == j.id)
+                                    ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(
+                                        '${e.type == 'withdrawal' ? '−' : '+'}${show(int.parse(e.amountMinor))}',
+                                      ),
+                                      subtitle: Text(
+                                        [
+                                          manilaDay(
+                                            DateTime.fromMillisecondsSinceEpoch(
+                                              int.parse(e.effectiveAt),
+                                            ),
+                                          ),
+                                          if (e.note?.isNotEmpty ?? false)
+                                            e.note!,
+                                          if (e.reference?.isNotEmpty ?? false)
+                                            'Ref · ${e.reference}',
+                                        ].join('\n'),
+                                      ),
+                                    ),
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(
+                                    'Opening balance · ${show(j.opening)}',
+                                  ),
+                                  subtitle: Text(j.opened),
+                                ),
+                              ],
+                            ),
+                          ]),
+                          _gap,
+                        ],
                       ],
                     ],
                     if (setup || page == 'jar')

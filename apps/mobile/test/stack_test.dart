@@ -96,6 +96,15 @@ void main() {
     await tap('₱100');
     await tap('Confirm ₱100');
     expect(find.text('₱500.01'), findsNWidgets(2));
+    await tap('Jars');
+    await tap('Jar settings');
+    await tap('Archive jar');
+    await tap('Reopen');
+    await tap('Home');
+    await tap('Maghulog');
+    await tap('₱50');
+    await tap('Confirm ₱50');
+    expect(find.text('₱550.01'), findsNWidgets(2));
     await t.pumpWidget(const SizedBox());
   });
 }
