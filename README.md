@@ -4,6 +4,16 @@
 
 Hulog is a personal and shared savings tracker for Philippine pesos. Record money you set aside, see who contributed and follow progress toward a goal. Hulog does not hold or transfer money.
 
+## Try Hulog on Android
+
+**[Download the Phase 6 APK](https://github.com/Xavieruu/hulog/releases/download/phase-6-android-1/Hulog-Phase-6.apk)** · Android 10 or newer · 193 MB · [Release notes](https://github.com/Xavieruu/hulog/releases/tag/phase-6-android-1)
+
+1. Open the download link on your Android phone and tap the downloaded APK.
+2. If Android asks, allow your browser to install this app. Tap **Install**, then **Open**. You can turn that permission off afterward.
+3. Choose **Get started**, create a jar and tap **Maghulog**. Open **Stats** to see your deposits, withdrawals and balance.
+
+This debug build is for testing with sample data. Personal jars stay on this device. Uninstalling Hulog or clearing app data erases them. Sign-in, sync and shared spaces are disabled in this APK.
+
 **Current milestone** · [Phase 6 dashboards and reports](docs/phases/phase-6/README.md). Choose Stats for personal reports or unlock Account and open a shared jar for contribution shares. Open the root page for real local data. The development-only `/home` preview uses sample records.
 
 ## Roadmap
