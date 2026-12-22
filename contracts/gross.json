@@ -1,0 +1,44 @@
+[
+  {
+    "id": "0",
+    "seq": 1,
+    "actor": "b",
+    "role": "owner",
+    "data": {
+      "jar": "j",
+      "kind": "deposit",
+      "amount": "600000",
+      "credit": "former",
+      "at": "1798732799999",
+      "reason": "Trip"
+    }
+  },
+  {
+    "id": "1",
+    "seq": 2,
+    "actor": "b",
+    "role": "owner",
+    "data": {
+      "jar": "j",
+      "kind": "deposit",
+      "amount": "400000",
+      "credit": "b",
+      "at": "1798732800000",
+      "reason": "Trip"
+    }
+  },
+  {
+    "id": "2",
+    "seq": 3,
+    "actor": "b",
+    "role": "owner",
+    "data": {
+      "jar": "j",
+      "kind": "withdrawal",
+      "amount": "300000",
+      "credit": "b",
+      "at": "1798732800001",
+      "reason": "Trip"
+    }
+  }
+]
