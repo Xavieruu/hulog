@@ -58,4 +58,25 @@ void main() {
       'NEGATIVE_AT_WITHDRAWAL',
     );
   });
+  test('backdated debits check history after ordered deposits', () {
+    final events = List<LedgerRow>.generate(
+      300,
+      (i) => {
+        ...rows[0],
+        'id': 'd$i',
+        'seq': i + 1,
+        'data': <String, dynamic>{...rows[0]['data'], 'at': '${100 + i}'},
+      },
+    );
+    final result = project([
+      ...events,
+      {
+        ...rows[1],
+        'seq': 301,
+        'data': <String, dynamic>{...rows[1]['data'], 'at': '99'},
+      },
+    ]);
+    expect(result.error, 'NEGATIVE_AT_WITHDRAWAL');
+    expect(result.total, 30000000);
+  });
 }

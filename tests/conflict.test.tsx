@@ -83,3 +83,10 @@ test('history expands in stable sequence order and activity stays separate', () 
   expect(screen.getAllByText(/^deposit ·/)).toHaveLength(11)
   expect(screen.getByText('Activity (0)')).toBeTruthy()
 })
+test('void and restore cannot misrepresent the amount', () => {
+  for (const i of [6, 7]) {
+    const row = rows[i]!
+    const ledger = project([...rows.slice(0, i), { ...row, data: { ...row.data, amount: '1' } }])
+    expect(ledger.errors[row.id]).toBe('INVALID_EVENT')
+  }
+})

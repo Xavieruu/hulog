@@ -36,6 +36,7 @@ export function project(events: readonly Row[]) {
   const approved = new Set<string>(),
     seen = new Set<string>()
   const errors: Record<string, string> = Object.create(null)
+  let latest = ''
   let total = 0,
     requireApproval = false,
     affected: string | undefined
@@ -85,6 +86,8 @@ export function project(events: readonly Row[]) {
     const at = instant(d.at)!,
       time = instant(event.data.at)!
     const edit = ['correct', 'void', 'restore'].includes(d.kind)
+    if (edit && d.kind !== 'correct' && (d.amount !== undefined || d.effective !== undefined))
+      return 'INVALID_EVENT'
     const amount = d.amount ?? ''
     if (d.kind !== 'deposit' && !d.reason?.trim()) return 'REASON_REQUIRED'
     if ((!edit || d.kind === 'correct') && !/^[1-9][0-9]{0,10}$/.test(amount))
@@ -142,10 +145,13 @@ export function project(events: readonly Row[]) {
 
     // Validate the complete proposed chronology before committing any revision.
     if (!edit) order.set(id, event.seq)
-    const proposed = current().filter((e) => e.id !== candidate.id)
-    proposed.push(candidate)
-    let balance = 0
-    for (const entry of proposed.sort(byTime)) {
+    // A new entry at the end cannot change any earlier balance.
+    const append = !edit && candidate.effectiveAt >= latest
+    const proposed = append
+      ? [candidate]
+      : [...current().filter((e) => e.id !== candidate.id), candidate].sort(byTime)
+    let balance = append ? total : 0
+    for (const entry of proposed) {
       if (entry.status === 'VOID') continue
       balance += (entry.type === 'withdrawal' ? -1 : 1) * Number(entry.amountMinor)
       if (balance < 0) {
@@ -168,6 +174,7 @@ export function project(events: readonly Row[]) {
       approved.add(candidate.id)
       activity.push(event)
     } else if (edit) activity.push(row)
+    if (candidate.effectiveAt > latest) latest = candidate.effectiveAt
     total = balance
     const history = versions.get(candidate.id) ?? []
     history.push(candidate)

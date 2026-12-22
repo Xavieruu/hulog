@@ -138,7 +138,7 @@ export function Spaces({ active }: { active: Unlocked }) {
           </a>
           <button
             onClick={() => {
-              if (confirm('Delete this local draft?')) void run(() => api.store(null))
+              if (confirm('Delete this local draft?')) void run(() => api.discard(local!.event))
             }}
           >
             Discard
@@ -436,7 +436,7 @@ export function Spaces({ active }: { active: Unlocked }) {
                       ? local
                       : undefined
                   }
-                  discard={() => void run(() => api.store(null))}
+                  discard={() => void run(() => api.discard(local!.event))}
                   send={(change, replace) =>
                     void run(() =>
                       v.post(

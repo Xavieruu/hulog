@@ -30,3 +30,17 @@ test('member cannot change a delegated credit, missing reason and backdating are
   expect(replay({ data: { ...edit.data, reason: ' ' } })).toBe('REASON_REQUIRED')
   expect(replay({ data: { ...edit.data, effective: '250' } })).toBe('NEGATIVE_AT_WITHDRAWAL')
 })
+test('ordered deposits avoid rereading the full ledger; backdated debits still check history', () => {
+  const events = Array.from({ length: 300 }, (_, i) => ({
+    ...rows[0]!,
+    id: 'd' + i,
+    seq: i + 1,
+    data: { ...rows[0]!.data, at: String(100 + i) },
+  }))
+  const result = project([
+    ...events,
+    { ...rows[1]!, seq: 301, data: { ...rows[1]!.data, at: '99' } },
+  ])
+  expect(result.error).toBe('NEGATIVE_AT_WITHDRAWAL')
+  expect(result.total).toBe(30000000)
+})

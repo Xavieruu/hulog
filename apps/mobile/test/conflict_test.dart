@@ -140,4 +140,17 @@ void main() {
     expect(jar['ledger'].versions['later'], hasLength(3));
     expect(jar['ledger'].errors['race'], 'CONFLICT');
   });
+  test('void and restore cannot misrepresent the amount', () {
+    for (final i in [6, 7]) {
+      final row = rows[i];
+      final ledger = project([
+        ...rows.take(i),
+        {
+          ...row,
+          'data': <String, dynamic>{...row['data'], 'amount': '1'},
+        },
+      ]);
+      expect(ledger.errors[row['id']], 'INVALID_EVENT');
+    }
+  });
 }

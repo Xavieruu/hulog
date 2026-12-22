@@ -135,6 +135,20 @@ export function shared(active: Unlocked) {
       db.close()
     }
   }
+  async function discard(event: string) {
+    const prior = await store()
+    if (!prior?.rejected || prior.pending.event !== event)
+      throw new LedgerError('Draft changed. Refresh before continuing.')
+    await store(null)
+  }
+
+  // Verify connectivity first. Once saved, only drain may send this identity.
+  async function stage(draft: Draft, conflict: boolean) {
+    const active = (await list()).find((s) => s.id === draft.pending.space)
+    if (!active || active.actor !== draft.member)
+      throw new LedgerError('Access changed. Refresh your spaces.')
+    await store({ ...draft, rejected: conflict })
+  }
   async function drain(spaces: Space[]) {
     const draft = await store()
     if (!draft) return
@@ -278,12 +292,14 @@ export function shared(active: Unlocked) {
     async function post(data: Data, replaceId?: string) {
       const draft = await store()
       if (
-        draft &&
-        !(draft.rejected && replaceId === draft.pending.event && draft.pending.space === s.id)
+        replaceId
+          ? !(draft?.rejected && replaceId === draft.pending.event && draft.pending.space === s.id)
+          : draft
       )
         throw Error('Resolve the previous draft first.')
       const spaceKey = keys.get(s.epoch)
       if (!spaceKey || s.rotating) throw Error('Waiting for shared keys')
+      let conflict = false
       const immediate = !['space', 'jar', 'deposit'].includes(data.kind)
       if (immediate) {
         if (!navigator.onLine) throw new LedgerError('Offline. Reconnect before making changes.')
@@ -303,7 +319,8 @@ export function shared(active: Unlocked) {
           members,
         ).jars.find((j) => j.id === data.jar)
         const failure = candidate?.ledger.errors.preview
-        if (!candidate || failure)
+        conflict = failure === 'CONFLICT'
+        if (!candidate || (failure && !conflict))
           throw new LedgerError(
             failure === 'NEGATIVE_AT_WITHDRAWAL'
               ? 'This change would leave a negative balance at withdrawal ' +
@@ -339,18 +356,7 @@ export function shared(active: Unlocked) {
         scope,
         sodium.from_string(JSON.stringify({ space: s.id, event: pending.event, ...data })),
       )
-      if (immediate) {
-        try {
-          await client.call(base + '/events', 'POST', pending, device, pending.event)
-          if (replaceId) await store(null)
-          return
-        } catch (e) {
-          if (!(e instanceof ApiError && e.status === 409)) throw e
-          if (!['correct', 'void', 'restore'].includes(data.kind)) throw e
-          await store({ member: s.actor, personal, sealed, pending, rejected: true })
-          return
-        }
-      }
+      if (immediate) return stage({ member: s.actor, personal, sealed, pending }, conflict)
       await store({ member: s.actor, personal, sealed, pending })
     }
     return {
@@ -376,6 +382,6 @@ export function shared(active: Unlocked) {
     await view.post({ kind: 'space', name })
     return s.id
   }
-  return { call, list, read, create, drain, store }
+  return { call, list, read, create, drain, store, stage, discard }
 }
 export type View = Awaited<ReturnType<ReturnType<typeof shared>['read']>>

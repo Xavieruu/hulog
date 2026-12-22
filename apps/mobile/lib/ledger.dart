@@ -17,6 +17,7 @@ class JarLedger {
   final pending = <String, ({LedgerRow row, int basis})>{};
   final _approved = <String>{}, _seen = <String>{};
   final errors = <String, String>{};
+  String _latest = '';
   int total = 0;
   bool requireApproval = false;
   String? affected;
@@ -73,6 +74,11 @@ class JarLedger {
     final LedgerRow d = row['data'];
     final at = _instant(d['at'])!, time = _instant(data['at'])!;
     final edit = ['correct', 'void', 'restore'].contains(d['kind']);
+    if (edit &&
+        d['kind'] != 'correct' &&
+        (d.containsKey('amount') || d.containsKey('effective'))) {
+      return 'INVALID_EVENT';
+    }
     final String amount = d['amount'] ?? '';
     if (d['kind'] != 'deposit' &&
         (d['reason'] as String? ?? '').trim().isEmpty) {
@@ -175,14 +181,17 @@ class JarLedger {
 
     // Never replace the accepted version until every running balance is valid.
     if (!edit) _order[id] = event['seq'];
-    final proposed =
-        versions.values
-            .map((v) => v.last)
-            .where((e) => e.id != candidate.id)
-            .toList()
-          ..add(candidate)
-          ..sort(_byTime);
-    var balance = 0;
+    // A new entry at the end cannot change any earlier balance.
+    final append = !edit && candidate.effectiveAt.compareTo(_latest) >= 0;
+    final proposed = append
+        ? [candidate]
+        : (versions.values
+              .map((v) => v.last)
+              .where((e) => e.id != candidate.id)
+              .toList()
+            ..add(candidate)
+            ..sort(_byTime));
+    var balance = append ? total : 0;
     for (final entry in proposed) {
       if (entry.status == 'VOID') continue;
       balance +=
@@ -206,6 +215,9 @@ class JarLedger {
       activity.add(event);
     } else if (edit) {
       activity.add(row);
+    }
+    if (candidate.effectiveAt.compareTo(_latest) > 0) {
+      _latest = candidate.effectiveAt;
     }
     total = balance;
     (versions[candidate.id] ??= []).add(candidate);

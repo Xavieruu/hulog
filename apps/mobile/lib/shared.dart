@@ -85,6 +85,17 @@ class Shared {
           .where((s) => s['kind'] == 'shared')
           .toList();
   Future<void> clear() => vault.saveLog(scope, {'pending': null});
+  // Confirm connectivity before queuing. Drain retries only this sealed event.
+  Future<void> stage(Json draft, bool conflict) async {
+    final active = (await list())
+        .where((s) => s['id'] == draft['pending']['space'])
+        .firstOrNull;
+    if (active == null || active['actor'] != draft['member']) {
+      throw LedgerError('Access changed. Refresh your spaces.');
+    }
+    await vault.saveLog(scope, {...draft, 'rejected': conflict});
+  }
+
   Future<String?> drain(List<Json> spaces) async {
     final draft = await vault.loadLog(scope);
     final Json? pending = draft['pending'];
@@ -359,6 +370,7 @@ class SharedView {
                 prior['space'] == s['id']))) {
       throw StateError('Pending draft');
     }
+    var conflict = false;
     final immediate = !['space', 'jar', 'deposit'].contains(data['kind']);
     if (immediate) {
       final candidate = project(
@@ -379,7 +391,8 @@ class SharedView {
         (j) => j['id'] == data['jar'],
       )['ledger'];
       final failure = jar.errors['preview'];
-      if (failure != null) {
+      conflict = failure == 'CONFLICT';
+      if (failure != null && !conflict) {
         throw LedgerError(
           failure == 'NEGATIVE_AT_WITHDRAWAL'
               ? 'This change would leave a negative balance at withdrawal ${jar.affected}.'
@@ -413,29 +426,13 @@ class SharedView {
         signingKey: c.signing!.secretKey,
       ),
     ).whenComplete(key.dispose);
-    if (immediate) {
-      try {
-        await c.call(
-          '$base/events',
-          method: 'POST',
-          data: encodeEnvelope(box),
-          requestId: box.event,
-        );
-        if (replaceId != null) await api.clear();
-        return;
-      } on ApiError catch (e) {
-        if (e.status != 409 ||
-            !['correct', 'void', 'restore'].contains(data['kind'])) {
-          rethrow;
-        }
-      }
-    }
     // The private export and outgoing envelope live in the encrypted SQLite vault.
-    await api.vault.saveLog(api.scope, {
+    final outgoing = <String, dynamic>{
       'member': s['actor'],
       'pending': encodeEnvelope(box),
-      if (immediate) 'rejected': true,
       'sealed': jsonEncode({'space': s['id'], 'event': box.event, ...data}),
-    });
+    };
+    if (immediate) return api.stage(outgoing, conflict);
+    await api.vault.saveLog(api.scope, outgoing);
   }
 }
