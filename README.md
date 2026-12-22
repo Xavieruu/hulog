@@ -6,13 +6,17 @@ Hulog is a personal and shared savings tracker for Philippine pesos. Record mone
 
 ## Try Hulog on Android
 
-**[Download the Phase 6 APK](https://github.com/Xavieruu/hulog/releases/download/phase-6-android-1/Hulog-Phase-6.apk)** · Android 10 or newer · 193 MB · [Release notes](https://github.com/Xavieruu/hulog/releases/tag/phase-6-android-1)
+**[Download Hulog 0.1.1 for Android](https://github.com/Xavieruu/hulog/releases/download/phase-6-android-2/Hulog-0.1.1.apk)** · Android 10 or newer · 193 MB · [Release notes](https://github.com/Xavieruu/hulog/releases/tag/phase-6-android-2)
 
-1. Open the download link on your Android phone and tap the downloaded APK.
-2. If Android asks, allow your browser to install this app. Tap **Install**, then **Open**. You can turn that permission off afterward.
-3. Choose **Get started**, create a jar and tap **Maghulog**. Open **Stats** to see your deposits, withdrawals and balance.
+**Already using Hulog?** Open the APK and choose **Update**. Keep the existing app installed. Uninstalling Hulog or clearing its data deletes your offline records.
 
-This debug build is for testing with sample data. Personal jars stay on this device. Uninstalling Hulog or clearing app data erases them. Sign-in, sync and shared spaces are disabled in this APK.
+1. Open the download link on your phone. Tap the APK in Downloads. If Android asks, allow installation from your browser for this update.
+2. On Home, tap **Save to** and choose any active jar. Tap **Maghulog** and pick an amount.
+3. Check the jar name above **Confirm**. You can change jars without losing the amount you entered.
+
+Use the gear on a jar to change your default jar, edit its target or archive it. [Preview the new screens](https://github.com/Xavieruu/hulog/blob/phase-6/docs/phases/phase-6/README.md#personal-jars).
+
+This debug build is for testing with sample data. Personal jars stay on this device. Sign-in, sync and shared spaces are disabled in this APK.
 
 See the [Phase 6 source and current roadmap](https://github.com/Xavieruu/hulog/tree/phase-6) for dashboards, reports and verification results.
 
