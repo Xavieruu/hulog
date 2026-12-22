@@ -3,7 +3,7 @@
 - Node.js 24.19.0 and pnpm 10.34.10
 - Turbo 2.11.15 and TypeScript 6.0.3
 - Flutter 3.50.4 stable with Dart 3.14.4
-- Temurin JDK 21.0.10+7
+- JDK 21, Gradle 9.3.1, Android Gradle Plugin 9.1.1 and Kotlin 2.4.10
 - Android compile and target SDK 36, minimum SDK 29
 
 Run pnpm install --frozen-lockfile from the root and flutter pub get
