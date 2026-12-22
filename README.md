@@ -4,9 +4,21 @@
 
 Hulog is a personal and shared savings tracker for Philippine pesos. Record money you set aside, see who contributed and follow progress toward a goal. Hulog does not hold or transfer money.
 
-**Current milestone** · [Phase 0](docs/phases/phase-0/README.md) passed 25 TypeScript and 9 Flutter host tests. The [prototype source](https://github.com/Xavieruu/hulog/tree/phase-0) is on `phase-0`. The user interface starts in Phase 1.
+## Try Hulog on Android
 
-## Roadmap
+**[Download the Phase 6 APK](https://github.com/Xavieruu/hulog/releases/download/phase-6-android-1/Hulog-Phase-6.apk)** · Android 10 or newer · 193 MB · [Release notes](https://github.com/Xavieruu/hulog/releases/tag/phase-6-android-1)
+
+1. Open the download link on your Android phone and tap the downloaded APK.
+2. If Android asks, allow your browser to install this app. Tap **Install**, then **Open**. You can turn that permission off afterward.
+3. Choose **Get started**, create a jar and tap **Maghulog**. Open **Stats** to see your deposits, withdrawals and balance.
+
+This debug build is for testing with sample data. Personal jars stay on this device. Uninstalling Hulog or clearing app data erases them. Sign-in, sync and shared spaces are disabled in this APK.
+
+See the [Phase 6 source and current roadmap](https://github.com/Xavieruu/hulog/tree/phase-6) for dashboards, reports and verification results.
+
+**Source on this branch** · [Phase 0](docs/phases/phase-0/README.md) passed 25 TypeScript and 9 Flutter host tests. The [prototype source](https://github.com/Xavieruu/hulog/tree/phase-0) is on `phase-0`. The user interface starts in Phase 1.
+
+## Roadmap at Phase 0
 
 | Milestone | Focus | Tasks | Status |
 | --- | --- | --- | --- |
