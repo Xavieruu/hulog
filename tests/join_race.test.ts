@@ -110,6 +110,10 @@ test('join_race', async () => {
       .items.find((s: { id: string }) => s.id === space)
     expect([rotation.epoch, rotation.rotating]).toEqual([2, true])
     expect((await owner(base + '/members')).json().former[0].id).toBe(member)
+    const another = (await owner(base + '/members'))
+      .json()
+      .items.find((m: { role: string }) => m.role === 'member')
+    expect((await owner(base + '/members/' + another.id, undefined, 'DELETE')).json().epoch).toBe(2)
     expect([
       results.filter((r) => r.statusCode === 201).length,
       new Set(directory.map((m) => m.colorSlot)).size,

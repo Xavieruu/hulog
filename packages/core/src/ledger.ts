@@ -61,6 +61,10 @@ export function project(events: readonly Row[]) {
     if (action === 'dual' || action === 'direct') {
       if (!manager(event.role)) return 'DENIED'
       requireApproval = action === 'dual'
+      if (!requireApproval) {
+        for (const [id, request] of pending)
+          if (request.row.data.kind === 'withdrawal') pending.delete(id)
+      }
       activity.push(event)
       return
     }

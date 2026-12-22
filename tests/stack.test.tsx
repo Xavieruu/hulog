@@ -52,6 +52,34 @@ test('stack', async () => {
     1,
     60000,
   ])
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: {
+      request: (_: string, action: () => Promise<unknown>) => action(),
+    },
+  })
+  render(
+    <Deposit
+      withdraw
+      ctx={next}
+      guest={guest}
+      jar={jar}
+      entries={rows}
+      total={60000}
+      onSave={done}
+      onPresets={() => {}}
+      close={() => {}}
+    />,
+  )
+  tap('₱1,000')
+  tap('Confirm ₱1,000')
+  expect(screen.getByText(/exceeds the jar balance/)).toBeTruthy()
+  tap('Reset')
+  tap('₱100')
+  tap('Confirm ₱100')
+  await waitFor(() => expect(done).toHaveBeenCalledTimes(2))
+  expect((await readDrafts(next)).find((e) => e.type === 'withdrawal')?.amountMinor).toBe('10000')
+  cleanup()
   next.db.close()
   vi.unstubAllGlobals()
 })

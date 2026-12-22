@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'history.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -160,6 +160,12 @@ class _SpacesState extends State<Spaces> {
           ),
           FilledButton(
             onPressed: () {
+              if (hint == null && choices == null && value.length > 80) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Please shorten the name.')),
+                );
+                return;
+              }
               if (value.isNotEmpty || hint != null) Navigator.pop(ctx, value);
             },
             child: const Text('Confirm'),

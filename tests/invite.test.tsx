@@ -7,7 +7,7 @@ test('invite', () => {
     accessLabel({ leftSeq: '2' }),
   ]).toEqual(['PENDING', 'FULL_HISTORY', 'FORMER'])
   const events = [
-    { id: 'j', actor: 'o', role: 'owner', seq: 1, data: { kind: 'jar', name: 'Trip' } },
+    { id: 'j', actor: 'o', role: 'owner', seq: 1, data: { kind: 'jar', name: '😀'.repeat(41) } },
     {
       id: 'd',
       actor: 'm',

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'guest.dart';
 import 'models.dart' show Entry;
@@ -11,6 +11,7 @@ class Deposit extends StatefulWidget {
   final Vault vault;
   final List<Entry> entries;
   final int total;
+  final bool withdraw;
   const Deposit({
     super.key,
     required this.guest,
@@ -18,6 +19,7 @@ class Deposit extends StatefulWidget {
     required this.vault,
     required this.entries,
     required this.total,
+    this.withdraw = false,
   });
   @override
   State<Deposit> createState() => _DepositState();
@@ -42,6 +44,7 @@ class _DepositState extends State<Deposit> {
   bool get repeated => widget.entries.any(
     (e) =>
         e.jarId == widget.jar.id &&
+        (e.type == 'withdrawal') == widget.withdraw &&
         e.amountMinor == amount.toString() &&
         DateTime.now().millisecondsSinceEpoch - int.parse(e.recordedAt) < 60000,
   );
@@ -111,7 +114,11 @@ class _DepositState extends State<Deposit> {
         editing = false;
         return;
       }
-      sumMinor([widget.total, amount]);
+      if (widget.withdraw && amount > widget.total) {
+        error = 'This amount exceeds the jar balance.';
+        return;
+      }
+      sumMinor([widget.total, widget.withdraw ? -amount : amount]);
       final now = DateTime.now().millisecondsSinceEpoch;
       final denominations = <String, int>{};
       for (final n in stack) {
@@ -120,13 +127,13 @@ class _DepositState extends State<Deposit> {
       final Entry entry = (
         id: id,
         jarId: widget.jar.id,
-        type: 'deposit',
+        type: widget.withdraw ? 'withdrawal' : 'deposit',
         amountMinor: '$amount',
         recorderId: 'guest',
-        contributorId: 'guest',
+        contributorId: widget.withdraw ? null : 'guest',
         recordedAt: '$now',
         effectiveAt:
-            (date == manilaDay()
+            (widget.withdraw || date == manilaDay()
                     ? now
                     : DateTime.parse('${date}T00:00:00+08:00')
                           .millisecondsSinceEpoch)
@@ -204,7 +211,11 @@ class _DepositState extends State<Deposit> {
                 children: [
                   Expanded(
                     child: Text(
-                      editing ? 'Edit presets' : 'Maghulog',
+                      editing
+                          ? 'Edit presets'
+                          : widget.withdraw
+                          ? 'Withdraw'
+                          : 'Maghulog',
                       style: text.titleLarge,
                     ),
                   ),
@@ -305,8 +316,12 @@ class _DepositState extends State<Deposit> {
                   title: const Text('Date, private note and reference'),
                   children: [
                     TextButton(
-                      onPressed: pick,
-                      child: Text('Contribution date · $date'),
+                      onPressed: widget.withdraw ? null : pick,
+                      child: Text(
+                        widget.withdraw
+                            ? 'Withdrawal today'
+                            : 'Contribution date · $date',
+                      ),
                     ),
                     gap,
                     field(note, 'Private note'),
@@ -318,7 +333,7 @@ class _DepositState extends State<Deposit> {
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
-                      '${isLarge(amount) ? "Large contribution. " : ""}${repeated ? "You just recorded this amount in this jar. " : ""}Save anyway',
+                      '${isLarge(amount) ? "Large amount. " : ""}${repeated ? "You just recorded this amount in this jar. " : ""}Save anyway',
                     ),
                     value: accepted,
                     onChanged: (v) => setState(() {

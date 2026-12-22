@@ -6,6 +6,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.1.0
   crypto: ^3.0.7
   sodium: ^3.4.6
   shared_preferences: ^2.5.6

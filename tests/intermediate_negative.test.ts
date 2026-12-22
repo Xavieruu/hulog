@@ -1,4 +1,9 @@
 import { test, expect } from 'vitest'
+import changes from '../contracts/mode-change.json'
+test('switching to direct closes outstanding withdrawals', () => {
+  const ledger = project(changes)
+  expect([ledger.total, ledger.pending.size, ledger.error]).toEqual([100000, 0, 'CLOSED'])
+})
 import rows from '../contracts/ledger.json'
 import { project, type Row } from '../packages/core/src/ledger'
 

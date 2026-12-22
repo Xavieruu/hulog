@@ -124,7 +124,7 @@ export function registerAuth(app: FastifyInstance, cfg: Config) {
         )
         for (const s of spaces)
           await q(
-            "update hulog.spaces set epoch=epoch+1,rotation_pending=(kind='shared') where id=$1",
+            "update hulog.spaces set epoch=epoch+case when rotation_pending then 0 else 1 end,rotation_pending=(kind='shared') where id=$1",
             [s.id!],
           )
       })

@@ -3,7 +3,7 @@ import { useEffect, useState, useRef } from 'react'
 import { X, Undo2 } from 'lucide-react'
 import { parseMinor, formatMinor, isLarge, sumMinor } from '../../../packages/core/src/money'
 import { today, type Guest, type PersonalJar } from './guest'
-import { commitDraft, saveProfile, type Vault } from './vault'
+import { readDrafts, commitDraft, saveProfile, type Vault } from './vault'
 import type { Entry } from '../../../contracts/models'
 
 type Props = {
@@ -11,12 +11,23 @@ type Props = {
   guest: Guest
   jar: PersonalJar
   entries: Entry[]
+  withdraw?: boolean
   total: number
   onSave: (e: Entry) => void
   onPresets: (g: Guest) => void
   close: () => void
 }
-export function Deposit({ ctx, guest, jar, entries, total, onSave, onPresets, close }: Props) {
+export function Deposit({
+  ctx,
+  guest,
+  jar,
+  entries,
+  withdraw = false,
+  total,
+  onSave,
+  onPresets,
+  close,
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const saving = useRef(false)
   const [id] = useState(() => crypto.randomUUID())
@@ -46,11 +57,12 @@ export function Deposit({ ctx, guest, jar, entries, total, onSave, onPresets, cl
   const repeated = entries.some(
     (e) =>
       e.jarId === jar.id &&
+      (e.type === 'withdrawal') === withdraw &&
       Number(e.amountMinor) === sum &&
       Date.now() - Number(e.recordedAt) < 60000,
   )
   const warning = [
-    isLarge(sum) && 'Large contribution.',
+    isLarge(sum) && 'Large amount.',
     repeated && 'You just recorded this amount in this jar.',
   ]
     .filter(Boolean)
@@ -109,26 +121,41 @@ export function Deposit({ ctx, guest, jar, entries, total, onSave, onPresets, cl
         edit(false)
         return
       }
-      sumMinor([total, sum])
+      if (withdraw && sum > total) {
+        fail('This amount exceeds the jar balance.')
+        return
+      }
+      sumMinor([total, withdraw ? -sum : sum])
       const now = Date.now()
       const denominations: Record<string, number> = {}
       for (const n of stack) denominations[n] = (denominations[n] ?? 0) + 1
       const entry: Entry = {
         id,
         jarId: jar.id,
-        type: 'deposit',
+        type: withdraw ? 'withdrawal' : 'deposit',
         amountMinor: String(sum),
         recorderId: 'guest',
-        contributorId: 'guest',
+        ...(withdraw ? {} : { contributorId: 'guest' }),
         recordedAt: String(now),
-        effectiveAt: String(date === today() ? now : Date.parse(date + 'T00:00:00+08:00')),
+        effectiveAt: String(
+          withdraw || date === today() ? now : Date.parse(date + 'T00:00:00+08:00'),
+        ),
         status: 'pending',
         revision: 1,
         denominations,
         note: note.trim(),
         reference: reference.trim(),
       }
-      const result = await commitDraft(ctx, entry)
+      const result = withdraw
+        ? await navigator.locks.request('hulog-withdraw', async () => {
+            if ((await readDrafts(ctx)).length !== entries.length) return null
+            return commitDraft(ctx, entry)
+          })
+        : await commitDraft(ctx, entry)
+      if (!result) {
+        fail('Balance changed. Reload before withdrawing.')
+        return
+      }
       if (!result.ok) {
         fail(
           result.error === 'QUOTA'
@@ -160,7 +187,7 @@ export function Deposit({ ctx, guest, jar, entries, total, onSave, onPresets, cl
       }}
     >
       <div className="tools">
-        <h2 id="deposit-title">{editing ? 'Edit presets' : 'Maghulog'}</h2>
+        <h2 id="deposit-title">{editing ? 'Edit presets' : withdraw ? 'Withdraw' : 'Maghulog'}</h2>
         <button disabled={busy} onClick={close} aria-label="Close">
           <X />
         </button>
@@ -275,9 +302,10 @@ export function Deposit({ ctx, guest, jar, entries, total, onSave, onPresets, cl
             <details>
               <summary>Date, private note and reference</summary>
               <label>
-                Contribution date
+                {withdraw ? 'Withdrawal date' : 'Contribution date'}
                 <input
                   type="date"
+                  disabled={withdraw}
                   required
                   min={jar.opened}
                   max={today()}

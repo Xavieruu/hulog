@@ -2,7 +2,7 @@
 
 - Node.js 24.19.0 and pnpm 10.34.10
 - Turbo 2.11.15 and TypeScript 6.0.3
-- Flutter 3.47.9 stable with Dart 3.13.7
+- Flutter 3.50.4 stable with Dart 3.14.4
 - Temurin JDK 21.0.10+7
 - Android compile and target SDK 36, minimum SDK 29
 

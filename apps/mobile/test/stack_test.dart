@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hulog/guest.dart';
 import 'package:hulog/shell.dart';
@@ -88,6 +88,14 @@ void main() {
     await tap('Add');
     await tap('Confirm ₱0.01');
     expect(find.text('₱600.01'), findsNWidgets(2));
+    await tap('Withdraw');
+    await tap('₱1,000');
+    await tap('Confirm ₱1,000');
+    expect(find.textContaining('exceeds the jar balance'), findsOneWidget);
+    await tap('Reset');
+    await tap('₱100');
+    await tap('Confirm ₱100');
+    expect(find.text('₱500.01'), findsNWidgets(2));
     await t.pumpWidget(const SizedBox());
   });
 }

@@ -19,6 +19,10 @@
 2. Credit ₱20 to the new member. Check the notification and ₱520 balance. Take the member offline with the jar open and submit ₱100. Remove the member from the owner profile. Reconnect and verify the private export, former-member label and unchanged ₱520.
 3. For a separate cross-platform check, approve a Flutter account into a jar containing ₱500. Add ₱25 in Flutter and refresh the web owner view. Both should show ₱525.
 
+## Follow-up review
+
+The Phase 6 branch combines departures during a pending key rotation, supports replay of older emoji titles and flags rejected browser drafts instead of confirming a deposit. Run the join race and invite tests to check repeated removals and title replay.
+
 ## Local results
 
 Both scenarios passed against local Supabase with Chrome and the host Flutter test runtime. `pnpm exec vitest run` passed 47 tests. In `apps/mobile`, `flutter analyze --no-pub`, 24 Flutter tests and `flutter build apk --debug --no-pub` passed. Physical Android interaction and camera scanning remain unverified. Use the code across devices during local development. QR links require a reachable web origin. Set `HULOG_WEB_URL` via Flutter's `--dart-define` for a deployed web origin.

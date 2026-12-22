@@ -5,6 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hulog/ledger.dart';
 
 void main() {
+  test('switching to direct closes outstanding withdrawals', () {
+    final ledger = project(
+      List<Map<String, dynamic>>.from(
+        jsonDecode(File('../../contracts/mode-change.json').readAsStringSync()),
+      ),
+    );
+    expect(
+      [ledger.total, ledger.pending.length, ledger.error],
+      [100000, 0, 'CLOSED'],
+    );
+  });
   final rows = List<Map<String, dynamic>>.from(
     jsonDecode(File('../../contracts/ledger.json').readAsStringSync()),
   );

@@ -49,12 +49,7 @@ export function project(
   let name = 'Shared space'
   for (const row of events) {
     const { data: d, role, actor, seq } = row
-    if (
-      (d.kind === 'jar' || d.kind === 'space') &&
-      manage(role) &&
-      d.name?.trim() &&
-      d.name.length <= 80
-    ) {
+    if ((d.kind === 'jar' || d.kind === 'space') && manage(role) && d.name?.trim()) {
       if (d.kind === 'space') name = d.name
       else jars.push({ id: row.id, name: d.name, rows: [] })
       continue
@@ -324,8 +319,8 @@ export function shared(active: Unlocked) {
           throw new LedgerError(
             failure === 'NEGATIVE_AT_WITHDRAWAL'
               ? 'This change would leave a negative balance at withdrawal ' +
-                  candidate?.ledger.affected?.slice(0, 8) +
-                  '.'
+                candidate?.ledger.affected?.slice(0, 8) +
+                '.'
               : 'Change declined. ' + (failure ?? 'Unknown jar'),
           )
         if (

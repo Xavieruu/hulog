@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'crypto.dart';
 import 'device_keys.dart';
@@ -33,7 +33,11 @@ import 'vault.dart';
     pending: pending,
     count: source.where((r) => r['jarId'] != null).length,
     total: sumMinor(
-      source.map<int>((r) => r['opening'] ?? int.parse(r['amountMinor'])),
+      source.map<int>(
+        (r) =>
+            r['opening'] ??
+            (r['type'] == 'withdrawal' ? -1 : 1) * int.parse(r['amountMinor']),
+      ),
     ),
     verified: source.isNotEmpty && pending.isEmpty,
   );
@@ -145,7 +149,7 @@ Future<List<Json>> syncAccount(
       if (payload == null || payload['kind'] != 'guest-v1') return false;
       final Json r = jsonDecode(payload['data']);
       if (r['id'] != box.event) return false;
-      if (r['type'] == 'deposit') {
+      if (r['type'] == 'deposit' || r['type'] == 'withdrawal') {
         if (records[r['jarId']]?['name'] == null ||
             int.tryParse(r['effectiveAt']) == null ||
             int.tryParse(r['amountMinor']) == null) {
@@ -316,7 +320,7 @@ class _MigrationState extends State<Migration> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           Text(
-            '${widget.source.length - plan.count} jars · ${plan.count} deposits · ${formatMinor(plan.total)} including opening balances',
+            '${widget.source.length - plan.count} jars · ${plan.count} entries · ${formatMinor(plan.total)} including opening balances',
           ),
           if (plan.verified)
             OutlinedButton(
@@ -351,7 +355,8 @@ class _MigrationState extends State<Migration> {
     final entries = remote.where((e) => e['jarId'] == jar['id']);
     final amount = sumMinor([
       jar['opening'],
-      for (final e in entries) int.parse(e['amountMinor']),
+      for (final e in entries)
+        (e['type'] == 'withdrawal' ? -1 : 1) * int.parse(e['amountMinor']),
     ]);
     return ExpansionTile(
       title: Text("${jar['name']} · ${formatMinor(amount)}"),
@@ -359,7 +364,7 @@ class _MigrationState extends State<Migration> {
         Text("Opened ${jar['opened']} · ${formatMinor(jar['opening'])}"),
         for (final e in entries)
           Text(
-            "${manilaDay(DateTime.fromMillisecondsSinceEpoch(int.parse(e['effectiveAt'])))} · ${formatMinor(int.parse(e['amountMinor']))} ${e['note'] ?? ''}",
+            "${manilaDay(DateTime.fromMillisecondsSinceEpoch(int.parse(e['effectiveAt'])))} · ${e['type'] == 'withdrawal' ? '−' : ''}${formatMinor(int.parse(e['amountMinor']))} ${e['note'] ?? ''}",
           ),
       ],
     );

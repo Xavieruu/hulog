@@ -51,7 +51,9 @@ export function preview(source: RecordData[], remote: RecordData[]) {
   return {
     pending,
     count: source.filter((r) => r.jarId).length,
-    total: sumMinor(source.map((r) => r.opening ?? Number(r.amountMinor))),
+    total: sumMinor(
+      source.map((r) => r.opening ?? (r.type === 'withdrawal' ? -1 : 1) * Number(r.amountMinor)),
+    ),
     verified: source.length > 0 && !pending.length,
   }
 }
@@ -120,7 +122,7 @@ async function sync(
       if (!result.ok || result.value.payload.kind !== 'guest-v1') return false
       const r: RecordData = JSON.parse(String(result.value.payload.data))
       if (r.id !== box.event) return false
-      if (r.type === 'deposit') {
+      if (r.type === 'deposit' || r.type === 'withdrawal') {
         if (
           !r.jarId ||
           !records.get(r.jarId)?.name ||
@@ -256,7 +258,14 @@ export function Migration({ active, source, archive }: Source & { active: Unlock
             <details key={j.id}>
               <summary>
                 {j.name} ·{' '}
-                {formatMinor(sumMinor([j.opening!, ...deposits.map((e) => Number(e.amountMinor))]))}
+                {formatMinor(
+                  sumMinor([
+                    j.opening!,
+                    ...deposits.map(
+                      (e) => (e.type === 'withdrawal' ? -1 : 1) * Number(e.amountMinor),
+                    ),
+                  ]),
+                )}
               </summary>
               <p>
                 Opened {j.opened} · {formatMinor(j.opening!)}
@@ -266,7 +275,8 @@ export function Migration({ active, source, archive }: Source & { active: Unlock
                   {new Date(Number(e.effectiveAt)).toLocaleDateString('en-PH', {
                     timeZone: 'Asia/Manila',
                   })}{' '}
-                  · {formatMinor(Number(e.amountMinor))} {e.note}
+                  · {e.type === 'withdrawal' && '−'}
+                  {formatMinor(Number(e.amountMinor))} {e.note}
                 </p>
               ))}
             </details>
@@ -281,7 +291,7 @@ export function Migration({ active, source, archive }: Source & { active: Unlock
         <>
           <h3>{plan.verified ? 'Guest copy verified' : 'Merge preview'}</h3>
           <p>
-            {source.length - plan.count} jars · {plan.count} deposits · {formatMinor(plan.total)}{' '}
+            {source.length - plan.count} jars · {plan.count} entries · {formatMinor(plan.total)}{' '}
             including opening balances
           </p>
           {plan.verified ? (

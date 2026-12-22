@@ -21,6 +21,6 @@ The first two scenarios use [shared test data](../../../contracts/ledger.json). 
 
 ## Remaining checks
 
-The personal offline withdrawal rules have unit coverage only. The new screens operate on shared jars. Live two-device races, physical Android interaction and notification delivery still need verification. The lost-response tests simulate transport failures.
+On the Phase 6 branch, select Withdraw on a personal jar, choose an amount and confirm. A withdrawal above the jar balance stays unsaved. Shared jars close outstanding withdrawal requests when a manager switches to direct posting. Approved withdrawal edits still need fresh approval. Live two-device races, physical Android interaction and notification delivery still need verification. The lost-response tests simulate transport failures.
 
 [Requirements](../../superpowers/specs/2026-12-16-hulog-design.md) · [Implementation plan](../../superpowers/plans/2026-12-16-hulog-implementation.md)

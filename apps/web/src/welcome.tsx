@@ -62,11 +62,15 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
     return () => window.removeEventListener('hashchange', join)
   }, [])
   const [entries, setEntries] = useState<Entry[]>([])
+  const [withdraw, setWithdraw] = useState(false)
   const [dest, select] = useState<PersonalJar>()
   const balance = (j: PersonalJar) =>
     sumMinor([
       j.opening,
-      ...entries.filter((e) => e.jarId === j.id).map((e) => Number(e.amountMinor)),
+      ...entries
+        .filter((e) => e.jarId === j.id)
+        .reverse()
+        .map((e) => (e.type === 'withdrawal' ? -1 : 1) * Number(e.amountMinor)),
     ])
   const [step, setStep] = useState<Step>('welcome')
   const [ctx, setCtx] = useState<Vault>()
@@ -175,7 +179,7 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
   if (accountOpen)
     return (
       <Recovery
-        source={guest && !guest.archived ? [...guest.jars, ...entries] : []}
+        source={guest && !guest.archived ? [...guest.jars, ...entries.slice().reverse()] : []}
         archive={() => archive(true)}
         back={() => showAccount(false)}
       />
@@ -285,8 +289,23 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
                   <small>Open-ended</small>
                 )}
                 {j.deadline && <small>Target date · {dayLabel(j.deadline)}</small>}
-                <button className="primary" onClick={() => select(j)}>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setWithdraw(false)
+                    select(j)
+                  }}
+                >
                   Maghulog
+                </button>
+                <button
+                  disabled={!balance(j)}
+                  onClick={() => {
+                    setWithdraw(true)
+                    select(j)
+                  }}
+                >
+                  Withdraw
                 </button>
                 <details>
                   <summary>Activity</summary>
@@ -294,7 +313,8 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
                     .filter((e) => e.jarId === j.id)
                     .map((e) => (
                       <p key={e.id}>
-                        +{show(Number(e.amountMinor))}
+                        {e.type === 'withdrawal' ? '−' : '+'}
+                        {show(Number(e.amountMinor))}
                         <small>
                           {new Date(Number(e.effectiveAt)).toLocaleDateString('en-PH', {
                             timeZone: 'Asia/Manila',
@@ -320,7 +340,8 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
             guest={guest}
             jar={dest}
             entries={entries}
-            total={total}
+            withdraw={withdraw}
+            total={withdraw ? balance(dest) : total}
             close={() => select(undefined)}
             onPresets={setGuest}
             onSave={(entry) => {

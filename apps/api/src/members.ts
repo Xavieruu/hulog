@@ -160,7 +160,7 @@ export function registerMembers(app: FastifyInstance, cfg: Config) {
           [space, member],
         )
         const [next] = await q(
-          'update hulog.spaces set rotation_pending=true,epoch=epoch+1,policy_version=policy_version+1 where id=$1 returning epoch',
+          'update hulog.spaces set rotation_pending=true,epoch=epoch+case when rotation_pending then 0 else 1 end,policy_version=policy_version+1 where id=$1 returning epoch',
           [space],
         )
         return { member, epoch: next!.epoch, rotating: true }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'deposit.dart';
@@ -41,16 +41,18 @@ class _WelcomeState extends State<Welcome> {
   List<Entry> entries = [];
   int balance(JarData jar) => sumMinor([
     jar.opening,
-    for (final e in entries)
-      if (e.jarId == jar.id) int.parse(e.amountMinor),
+    for (final e in entries.reversed)
+      if (e.jarId == jar.id)
+        (e.type == 'withdrawal' ? -1 : 1) * int.parse(e.amountMinor),
   ]);
-  Future<void> deposit(JarData jar) async {
+  Future<void> deposit(JarData jar, {bool withdraw = false}) async {
     final body = Deposit(
       guest: guest!,
       jar: jar,
       vault: vault!,
       entries: entries,
-      total: sumMinor(guest!.jars.map(balance)),
+      withdraw: withdraw,
+      total: withdraw ? balance(jar) : sumMinor(guest!.jars.map(balance)),
     );
     final result = MediaQuery.sizeOf(context).width < 720
         ? await showModalBottomSheet<Entry>(
@@ -299,7 +301,7 @@ class _WelcomeState extends State<Welcome> {
                                       ? []
                                       : [
                                           for (final j in g.jars) j.toJson(),
-                                          ...entries.map(entryData),
+                                          ...entries.reversed.map(entryData),
                                         ],
                                   archive: () => archive(true),
                                 ),
@@ -438,6 +440,12 @@ class _WelcomeState extends State<Welcome> {
                             onPressed: () => deposit(j),
                             child: const Text('Maghulog'),
                           ),
+                          OutlinedButton(
+                            onPressed: balance(j) == 0
+                                ? null
+                                : () => deposit(j, withdraw: true),
+                            child: const Text('Withdraw'),
+                          ),
                           ExpansionTile(
                             tilePadding: EdgeInsets.zero,
                             title: const Text('Activity'),
@@ -447,7 +455,7 @@ class _WelcomeState extends State<Welcome> {
                                   ListTile(
                                     contentPadding: EdgeInsets.zero,
                                     title: Text(
-                                      '+${show(int.parse(e.amountMinor))}',
+                                      '${e.type == 'withdrawal' ? '−' : '+'}${show(int.parse(e.amountMinor))}',
                                     ),
                                     subtitle: Text(
                                       [

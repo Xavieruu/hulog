@@ -63,7 +63,8 @@ export function Spaces({ active }: { active: Unlocked }) {
         if (!action || code)
           setRequests((await api.call<{ items: typeof requests }>('/v1/my-requests')).items)
         if (selected) setView(await api.read(selected))
-        if (action || !message) setNote(message)
+        if (rejected) setNote('Unsent change saved as a private draft.')
+        else if (action || !message) setNote(message)
       })
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) setView(undefined)

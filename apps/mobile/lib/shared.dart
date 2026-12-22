@@ -32,10 +32,7 @@ Ledger project(List<Json> events, List<Json> members) {
     final int seq = r['seq'];
     final manager = manage(r['role']);
     final String? title = d['name'];
-    if (manager &&
-        title != null &&
-        title.trim().isNotEmpty &&
-        title.length <= 80) {
+    if (manager && title != null && title.trim().isNotEmpty) {
       if (d['kind'] == 'space') {
         name = title;
         continue;

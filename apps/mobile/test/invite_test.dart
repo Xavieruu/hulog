@@ -17,7 +17,7 @@ void main() {
         'actor': 'o',
         'role': 'owner',
         'seq': 1,
-        'data': {'kind': 'jar', 'name': 'Trip'},
+        'data': {'kind': 'jar', 'name': '😀' * 41},
       },
       {
         'id': 'd',

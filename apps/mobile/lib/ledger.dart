@@ -48,6 +48,11 @@ class JarLedger {
     if (action == 'dual' || action == 'direct') {
       if (!_manager(event['role'])) return 'DENIED';
       requireApproval = action == 'dual';
+      if (!requireApproval) {
+        pending.removeWhere(
+          (_, request) => request.row['data']['kind'] == 'withdrawal',
+        );
+      }
       activity.add(event);
       return null;
     }
