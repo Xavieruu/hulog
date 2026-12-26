@@ -34,7 +34,7 @@ An isolated Android 14 emulator ran a temporary test entry point with the guest 
 
 ## Run locally
 
-From the repository root on `phase-2`, use the [project toolchain](../../../tooling/versions.md).
+From the repository root at [the Phase 2 checkpoint](https://github.com/Xavieruu/hulog/tree/8fc306179bee605e69194192849125b0da052396), use the [project toolchain](../../../tooling/versions.md).
 
 ```sh
 pnpm install --frozen-lockfile

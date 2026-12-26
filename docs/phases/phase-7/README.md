@@ -2,7 +2,7 @@
 
 [Roadmap](../../../README.md) · Previous [Phase 6](../phase-6/README.md) · Next [Phase 8](../phase-8/README.md)
 
-**In progress** · Local implementation and tests on `phase-7`. No changes to the public Android release or live data.
+**In progress** · Implementation and tests are on `main`. No changes to the public Android release or live data.
 
 ## Try it locally
 

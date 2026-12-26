@@ -2,7 +2,7 @@
 
 [Roadmap](../../../README.md) · Previous [Phase 3](../phase-3/README.md) · Next [Phase 5](../phase-5/README.md)
 
-**Locally verified** · [Invitation controls](https://github.com/Xavieruu/hulog/commit/1b14342), [member removal](https://github.com/Xavieruu/hulog/commit/373d2ec) and [web collaboration](https://github.com/Xavieruu/hulog/commit/20dc7b8) are on `phase-4`.
+**Locally verified** · [Invitation controls](https://github.com/Xavieruu/hulog/commit/1b14342), [member removal](https://github.com/Xavieruu/hulog/commit/373d2ec) and [web collaboration](https://github.com/Xavieruu/hulog/commit/20dc7b8) are included in `main`.
 
 ## Implemented
 

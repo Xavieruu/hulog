@@ -16,12 +16,12 @@ Deliver ₱100 and ₱250 as records 1 and 3. Both clients wait for record 2. De
 
 ## Run the host tests
 
-Use the [reviewed source](https://github.com/Xavieruu/hulog/tree/d00cf9d909e949fb3fb467a61391d7f0db3afbf4) or check out `phase-0` in a clean clone. The tested tools were Node.js 24.19.0, pnpm 10.34.10, Flutter 3.44.7 and Dart 3.12.2. See the [toolchain register](https://github.com/Xavieruu/hulog/blob/phase-0/tooling/versions.md).
+Use the [reviewed source](https://github.com/Xavieruu/hulog/tree/d00cf9d909e949fb3fb467a61391d7f0db3afbf4) or check out `f337da8` in a clean clone. The tested tools were Node.js 24.19.0, pnpm 10.34.10, Flutter 3.44.7 and Dart 3.12.2. See the [toolchain register](https://github.com/Xavieruu/hulog/blob/f337da83de2317fa833b19f944794e9aa0068e74/tooling/versions.md).
 
-On Windows x64, follow the [protocol and native library instructions](https://github.com/Xavieruu/hulog/blob/phase-0/docs/protocol.md) to verify and extract libsodium 1.0.22. Set the DLL path below to your actual location. Run from the repository root in PowerShell.
+On Windows x64, follow the [protocol and native library instructions](https://github.com/Xavieruu/hulog/blob/f337da83de2317fa833b19f944794e9aa0068e74/docs/protocol.md) to verify and extract libsodium 1.0.22. Set the DLL path below to your actual location. Run from the repository root in PowerShell.
 
 ```powershell
-git switch phase-0
+git switch --detach f337da8
 pnpm install --frozen-lockfile
 pnpm run typecheck
 pnpm test

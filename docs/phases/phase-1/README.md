@@ -26,7 +26,7 @@ These images show the responsive React preview. Flutter has separate widget test
 
 ## Run locally
 
-Use the [Phase 0 prerequisites](../phase-0/README.md) on the `phase-1` branch. From the repository root, run the following commands.
+Use the [Phase 0 prerequisites](../phase-0/README.md) at [the Phase 1 checkpoint](https://github.com/Xavieruu/hulog/tree/ed6e08298b317432b126e4750e5feafe851b26ae). From the repository root, run the following commands.
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -61,6 +61,6 @@ The [GitHub workflow](../../../.github/workflows/check.yml) runs on pushes and p
 
 **Local results** · 31 Vitest and 13 Flutter tests passed. The pipeline test deliberately generates a TypeScript error and verifies that the check succeeds only after correction. Type checking, linting, Dart analysis, package audit, secret scan and local builds passed. Prettier currently checks the pipeline files. Git checks source whitespace and Dart checks formatting in lib and test.
 
-[View hosted check results](https://github.com/Xavieruu/hulog/actions?query=branch%3Aphase-1). Design approval is still required before Phase 2.
+[View current main checks](https://github.com/Xavieruu/hulog/actions?query=branch%3Amain). Design approval is still required before Phase 2.
 
 [Requirements](../../superpowers/specs/2026-12-16-hulog-design.md) · [Implementation plan](../../superpowers/plans/2026-12-16-hulog-implementation.md)
