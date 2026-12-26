@@ -1,0 +1,62 @@
+[
+  {
+    "id": "first",
+    "actor": "a",
+    "role": "admin",
+    "seq": 1,
+    "data": {
+      "kind": "deposit",
+      "jar": "j",
+      "amount": "100000",
+      "credit": "m",
+      "at": "100"
+    }
+  },
+  {
+    "id": "r0",
+    "actor": "o",
+    "role": "owner",
+    "seq": 2,
+    "data": {
+      "kind": "dual",
+      "jar": "j",
+      "at": "200"
+    }
+  },
+  {
+    "id": "r1",
+    "actor": "o",
+    "role": "owner",
+    "seq": 3,
+    "data": {
+      "kind": "withdrawal",
+      "jar": "j",
+      "at": "201",
+      "amount": "5000",
+      "reason": "Trip"
+    }
+  },
+  {
+    "id": "r2",
+    "actor": "o",
+    "role": "owner",
+    "seq": 4,
+    "data": {
+      "kind": "direct",
+      "jar": "j",
+      "at": "202"
+    }
+  },
+  {
+    "id": "r3",
+    "actor": "a",
+    "role": "admin",
+    "seq": 5,
+    "data": {
+      "kind": "approve",
+      "jar": "j",
+      "at": "203",
+      "target": "r1"
+    }
+  }
+]

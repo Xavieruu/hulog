@@ -1,0 +1,10 @@
+[
+ {"id":"first","actor":"a","role":"admin","seq":1,"data":{"kind":"deposit","jar":"j","amount":"100000","credit":"m","at":"100"}},
+ {"id":"trip","actor":"o","role":"owner","seq":2,"data":{"kind":"withdrawal","jar":"j","amount":"80000","reason":"Tickets","at":"200"}},
+ {"id":"later","actor":"m","role":"member","seq":3,"data":{"kind":"deposit","jar":"j","amount":"50000","credit":"m","at":"300"}},
+ {"id":"low","actor":"a","role":"admin","seq":4,"data":{"kind":"correct","jar":"j","target":"first","previous":"1","amount":"50000","reason":"Receipt","at":"400"}},
+ {"id":"fix","actor":"a","role":"admin","seq":5,"data":{"kind":"correct","jar":"j","target":"first","previous":"1","amount":"90000","reason":"Receipt","at":"500"}},
+ {"id":"race","actor":"o","role":"owner","seq":6,"data":{"kind":"correct","jar":"j","target":"first","previous":"1","amount":"85000","reason":"Recount","at":"500"}},
+ {"id":"void","actor":"m","role":"member","seq":7,"data":{"kind":"void","jar":"j","target":"later","previous":"1","reason":"Duplicate","at":"700"}},
+ {"id":"restore","actor":"o","role":"owner","seq":8,"data":{"kind":"restore","jar":"j","target":"later","previous":"2","reason":"Verified","at":"800"}}
+]

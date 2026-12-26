@@ -1,0 +1,402 @@
+.personal {
+  max-width: 56rem;
+  margin: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.personal.narrow {
+  max-width: 38rem;
+}
+.sharedPanel,
+.sharedPanel fieldset,
+.invitation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.sharedPanel {
+  border-block: 1px solid var(--line);
+  padding-block: 1rem;
+}
+.sharedPanel h2,
+.sharedPanel h3 {
+  margin: 0;
+}
+.sharedPanel summary {
+  padding: 0.9rem 0;
+  cursor: pointer;
+  font-weight: 650;
+}
+.sharedPanel details {
+  border-bottom: 1px solid var(--line);
+}
+.sharedPanel form {
+  padding-block: 0.75rem;
+}
+.sharedPanel .fund h3 {
+  font-size: 2rem;
+  margin-top: 0.35rem;
+}
+.sharedPanel input[type='checkbox'] {
+  width: 1.2rem;
+  min-height: 1.2rem;
+  vertical-align: middle;
+}
+.sharedPanel i {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  margin-right: 0.4rem;
+}
+.invitation {
+  justify-items: center;
+  gap: 0.5rem;
+}
+.invitation strong {
+  letter-spacing: 0.14em;
+  font-size: 1.4rem;
+}
+.sharedPanel button:not(.primary) {
+  background: var(--soft);
+  border-radius: 0.85rem;
+  color: var(--ink);
+}
+.sharedPanel button:disabled {
+  opacity: 0.6;
+}
+.personal form,
+.personalJar {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.personal .tools,
+.localNote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.personal .tools select {
+  width: auto;
+  margin: 0;
+}
+.personal input,
+.personal select {
+  border: 1px solid var(--muted);
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+  color: var(--ink);
+  background: var(--surface);
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin-top: 0.4rem;
+  font:
+    400 1rem Inter,
+    sans-serif;
+}
+.personal label {
+  color: var(--ink);
+  font-weight: 550;
+  min-width: 0;
+}
+.personal p {
+  margin: 0;
+  line-height: 1.55;
+}
+.personal [role='alert'] {
+  color: var(--error);
+}
+.personal button {
+  min-height: 48px;
+  padding-inline: 0.6rem;
+}
+.personal .tools button,
+.personal .options button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.personal button:active {
+  filter: brightness(0.9);
+}
+.localNote,
+.fund {
+  padding: 1.25rem;
+  background: var(--soft);
+  border-radius: 1.15rem;
+}
+.localNote {
+  align-items: start;
+  flex-wrap: nowrap;
+}
+.localNote svg {
+  flex: none;
+  color: var(--accent);
+}
+.localNote p {
+  color: var(--ink);
+  margin-top: 0.35rem;
+}
+.personal .options,
+.dates,
+.jarList {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+.personal .options button {
+  border: 1px solid var(--line);
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  font-size: 0.9rem;
+}
+.personal .options button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.jarList {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+}
+.personalJar {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 1.25rem;
+  border-radius: 1rem;
+  gap: 0.6rem;
+}
+.personalJar .tools {
+  justify-content: start;
+}
+.personalJar b {
+  font-size: 1.55rem;
+  letter-spacing: -0.04em;
+}
+.personal progress {
+  accent-color: var(--accent);
+  width: 100%;
+}
+.fund strong,
+.personal output {
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  font-size: clamp(1.6rem, 6vw, 2.5rem);
+}
+@media (max-width: 420px) {
+  .personal .options {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.personal .options button:hover:not([aria-pressed='true']) {
+  border-color: var(--muted);
+  background: var(--surface);
+}
+.deposit {
+  width: min(100%, 30rem);
+  padding: 1.25rem;
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+}
+.deposit .target {
+  text-align: center;
+  font-weight: 600;
+}
+.deposit output {
+  display: block;
+}
+.quick,
+.recentAmounts,
+.custom,
+.ack {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.quick button,
+.custom button,
+.recentAmounts button {
+  background: var(--soft);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  flex: 1 1 28%;
+  overflow-wrap: anywhere;
+}
+.quick button:active,
+.custom button:active {
+  background: var(--primary);
+  color: var(--onPrimary);
+}
+.custom {
+  align-items: end;
+}
+.custom label {
+  flex: 1 1 60%;
+}
+.deposit summary,
+.personalJar summary {
+  cursor: pointer;
+  color: var(--accent);
+  line-height: 1.5;
+  padding: 0.75rem 0;
+}
+.deposit details label {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+.deposit .ack {
+  flex-wrap: nowrap;
+  min-height: 48px;
+}
+.deposit .ack input {
+  width: 1.25rem;
+  min-height: 1.25rem;
+  flex: none;
+  accent-color: var(--accent);
+}
+.personalJar details p {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+}
+.personalJar details small {
+  display: block;
+  text-align: left;
+}
+@media (max-width: 600px) {
+  .deposit {
+    margin: auto auto 0;
+    border-radius: 1.25rem 1.25rem 0 0;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  }
+}
+
+.reportsNav {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.reportsNav button {
+  flex: 1;
+  border-bottom: 3px solid transparent;
+}
+.reportsNav [aria-pressed='true'],
+.report [aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+.recent .tools + .tools {
+  border-top: 1px solid var(--line);
+  padding-block: 0.8rem;
+}
+.report {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 1rem;
+}
+.personal .report strong,
+.personal .recent strong {
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+.personal .tools button.primary {
+  color: var(--onPrimary);
+}
+.personal .reportsNav button {
+  justify-content: center;
+  font-size: 1rem;
+}
+.personal .report .tools:has([aria-label='Earlier period']) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.25rem;
+  text-align: center;
+}
+.report svg[role='img'] {
+  height: auto;
+  aspect-ratio: 8/3;
+  width: 100%;
+  color: var(--accent);
+  fill: currentColor;
+  background: repeating-linear-gradient(to top, transparent 0 24%, var(--line) 24% 24.4%);
+}
+.report dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+.report dt {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.report dd {
+  font-weight: 650;
+  font-size: 1.1rem;
+  margin: 0.25rem 0 0;
+}
+.report .ring {
+  width: min(11rem, 85%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  margin: auto;
+  mask: radial-gradient(circle, transparent 44%, black 45%);
+}
+.report button[aria-pressed='true'] {
+  background: var(--soft);
+  border-radius: 0.7rem;
+}
+.personalJar summary {
+  cursor: pointer;
+  padding: 0.8rem 0;
+  font-weight: 600;
+}
+.personalJar details {
+  border-top: 1px solid var(--line);
+}
+.personalJar .report .tools {
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+
+.personal dialog {
+  text-align: left;
+  background: var(--bg) !important;
+  font: inherit;
+}
+.personal dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.personal dialog details {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.5rem;
+}
+.personal dialog summary,
+.welcome summary {
+  cursor: pointer;
+  padding: 1rem 0;
+  font-weight: 600;
+}
+.personal dialog form,
+.welcome details form {
+  display: grid;
+  gap: 0.75rem;
+}
+.personal dialog input:not([type='checkbox']),
+.personal dialog textarea,
+.welcome details textarea {
+  width: 100%;
+}

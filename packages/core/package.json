@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "libsodium-wrappers": "^0.8.4"
+    "libsodium-wrappers": "^0.8.4",
+    "moment-timezone": "^0.6.5"
   }
 }
