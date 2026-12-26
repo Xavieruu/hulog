@@ -1,5 +1,5 @@
 import Ajv from 'ajv'
-import schema from './event.schema.json'
+import schema from './event.schema.json' with { type: 'json' }
 import type { Envelope, Result } from './models'
 
 const valid = new Ajv().compile<Envelope>(schema)

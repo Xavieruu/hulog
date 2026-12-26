@@ -58,7 +58,7 @@ export function preview(source: RecordData[], remote: RecordData[]) {
   }
 }
 
-async function sync(
+export async function sync(
   { client, device, secrets }: Unlocked,
   source: RecordData[],
   confirm: boolean,

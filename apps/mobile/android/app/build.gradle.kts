@@ -4,6 +4,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val journey = providers.gradleProperty("target").orNull?.endsWith("journey_test.dart") == true ||
+    providers.environmentVariable("HULOG_JOURNEY").orNull == "true"
+
 android {
     namespace = "app.hulog.hulog"
     compileSdk = 36
@@ -16,7 +19,8 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "app.hulog.hulog"
+        applicationId = if (journey) "app.hulog.hulog.journey" else "app.hulog.hulog"
+        manifestPlaceholders["appLabel"] = if (journey) "Hulog Journey" else "hulog"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 29

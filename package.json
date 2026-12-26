@@ -11,12 +11,15 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.66.1",
     "@testing-library/react": "^16.3.3",
     "@types/node": "24",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "ajv": "8",
+    "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "libsodium-wrappers": "^0.8.4",

@@ -2,6 +2,11 @@ node_modules/
 .next/
 .turbo/
 coverage/
+test-results/
+playwright-report/
+.beta/
+*.jks
+*.keystore
 dist/
 .env*
 !.env.example
