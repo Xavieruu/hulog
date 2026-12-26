@@ -1,3 +1,4 @@
+import { registerSnapshots } from './snapshots'
 import { registerLifecycle } from './lifecycle'
 import { registerEvents } from './events'
 import Fastify from 'fastify'
@@ -46,6 +47,7 @@ export async function buildServer(cfg?: Config) {
     registerAuth(app, cfg)
     registerMembers(app, cfg)
     registerLifecycle(app, cfg)
+    registerSnapshots(app, cfg)
     registerEvents(app, cfg)
   }
   return app

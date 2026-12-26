@@ -188,7 +188,7 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
           'select personal_epoch from hulog.accounts where id=$1 and deleted_at is null for update',
           [user],
         )
-        if(!account) deny()
+        if (!account) deny()
         const initial = kind === 'personal' ? Number(account!.personal_epoch) : 1
         await q(
           'insert into hulog.spaces(id,owner_id,owner_member,kind,epoch) values ($1,$2,$3,$4,$5)',
@@ -364,36 +364,41 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
         space = req.params.space
       return cfg.transaction(async (q) => {
         const state = await access(q, space, auth)
-        const rows = await q(
-          `select e.seq::text,e.event,e.device,e.actor,e.epoch,e.policy_version,e.base_head::text,e.actor_role,
- encode(e.nonce,'hex') nonce,encode(e.ciphertext,'hex') cipher,encode(e.signature,'hex') sig,
- d.user_id,encode(d.signing_public,'hex') pub,encode(d.box_public,'hex') box_pub,encode(d.certificate,'hex') cert
- from hulog.events e join hulog.devices d on d.id=e.device where e.space=$1 and e.seq>$2 and e.seq<=$3 order by e.seq limit 50`,
-          [space, req.query.after ?? '0', state.head],
-        )
-        const items = rows.map((r) => ({
-          seq: r.seq,
-          role: r.actor_role,
-          user: r.user_id,
-          signingPublic: b64(r.pub!),
-          boxPublic: b64(r.box_pub!),
-          certificate: b64(r.cert!),
-          box: {
-            version: 1,
-            space,
-            event: r.event,
-            device: r.device,
-            actor: r.actor,
-            epoch: r.epoch,
-            policyVersion: r.policy_version,
-            baseHead: r.base_head,
-            nonce: b64(r.nonce!),
-            ciphertext: b64(r.cipher!),
-            signature: b64(r.sig!),
-          },
-        }))
+        const items = await eventPage(q, space, req.query.after ?? '0', state.head)
         return { items, head: state.head, nextCursor: items.at(-1)?.seq ?? req.query.after ?? '0' }
       })
     },
   )
+}
+
+export async function eventPage(q: Query, space: string, after: string, head: string) {
+  const rows = await q(
+    `select e.seq::text,e.event,e.device,e.actor,e.epoch,e.policy_version,e.base_head::text,e.actor_role,
+ encode(e.nonce,'hex') nonce,encode(e.ciphertext,'hex') cipher,encode(e.signature,'hex') sig,
+ d.user_id,encode(d.signing_public,'hex') pub,encode(d.box_public,'hex') box_pub,encode(d.certificate,'hex') cert
+ from hulog.events e join hulog.devices d on d.id=e.device where e.space=$1 and e.seq>$2 and e.seq<=$3 order by e.seq limit 50`,
+    [space, after, head],
+  )
+  const items = rows.map((r) => ({
+    seq: r.seq,
+    role: r.actor_role,
+    user: r.user_id,
+    signingPublic: b64(r.pub!),
+    boxPublic: b64(r.box_pub!),
+    certificate: b64(r.cert!),
+    box: {
+      version: 1,
+      space,
+      event: r.event,
+      device: r.device,
+      actor: r.actor,
+      epoch: r.epoch,
+      policyVersion: r.policy_version,
+      baseHead: r.base_head,
+      nonce: b64(r.nonce!),
+      ciphertext: b64(r.cipher!),
+      signature: b64(r.sig!),
+    },
+  }))
+  return items
 }

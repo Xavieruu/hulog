@@ -1,0 +1,7 @@
+name: hulog-snapshots
+timezone: UTC
+cron: "5 0 * * *"
+command: corepack pnpm exec tsx apps/api/src/snapshots.ts
+retries: 3
+retry_delay_seconds: 300
+alert_on_failure: true
