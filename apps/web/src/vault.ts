@@ -140,3 +140,44 @@ export async function saveProfile(ctx: Vault, profile: Guest) {
   await Promise.all([tx.store.put(record, 'profile'), tx.done])
   profile.revision = revision
 }
+
+export async function importGuest(ctx: Vault, data: { profile: Guest; entries: Entry[] }) {
+  const profile = { ...data.profile, revision: 1 },
+    ids = new Set(profile.jars.map((j) => j.id))
+  if (
+    ids.size !== profile.jars.length ||
+    profile.currency !== 'PHP' ||
+    profile.presets.some((p) => !Number.isSafeInteger(p) || p <= 0)
+  )
+    throw Error('Invalid profile')
+  const record = { ...(await seal(ctx.key, 'profile', JSON.stringify(profile))), revision: 1 }
+  const drafts = await Promise.all(
+    data.entries.map(async (e) => {
+      if (
+        !ids.has(e.jarId) ||
+        !['deposit', 'withdrawal'].includes(e.type) ||
+        !/^[1-9][0-9]{0,10}$/.test(e.amountMinor)
+      )
+        throw Error('Invalid entry')
+      return { id: e.id, row: await seal(ctx.key, 'draft:' + e.id, JSON.stringify(e)) }
+    }),
+  )
+  const tx = ctx.db.transaction(['drafts', 'pending', 'meta'], 'readwrite', {
+    durability: 'strict',
+  })
+  try {
+    if (await tx.objectStore('drafts').count()) throw Error('Not empty')
+    await tx.objectStore('meta').add(record, 'profile')
+    for (const d of drafts) {
+      await tx.objectStore('drafts').add(d.row, d.id)
+      await tx.objectStore('pending').add(true, d.id)
+    }
+    await tx.done
+  } catch (err) {
+    try {
+      tx.abort()
+    } catch {}
+    await tx.done.catch(() => {})
+    throw err
+  }
+}
