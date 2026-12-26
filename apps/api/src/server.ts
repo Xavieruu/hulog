@@ -1,3 +1,4 @@
+import { registerNotifications } from './notifications'
 import { registerSnapshots } from './snapshots'
 import { registerLifecycle } from './lifecycle'
 import { registerEvents } from './events'
@@ -48,6 +49,7 @@ export async function buildServer(cfg?: Config) {
     registerMembers(app, cfg)
     registerLifecycle(app, cfg)
     registerSnapshots(app, cfg)
+    registerNotifications(app, cfg)
     registerEvents(app, cfg)
   }
   return app
