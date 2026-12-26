@@ -1,3 +1,4 @@
+import { registerLifecycle } from './lifecycle'
 import { registerEvents } from './events'
 import Fastify from 'fastify'
 import { decodeEvent } from '../../../contracts/wire'
@@ -44,6 +45,7 @@ export async function buildServer(cfg?: Config) {
     await app.register(limit, { max: 180, timeWindow: 60000 })
     registerAuth(app, cfg)
     registerMembers(app, cfg)
+    registerLifecycle(app, cfg)
     registerEvents(app, cfg)
   }
   return app

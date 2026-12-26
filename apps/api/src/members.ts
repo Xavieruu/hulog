@@ -14,7 +14,7 @@ async function hash(q: Query, value: string) {
 }
 async function shared(q: Query, space: string) {
   const [row] = await q(
-    "select head::text,epoch,policy_version,rotation_pending::text from hulog.spaces where id=$1 and kind='shared' and trashed_at is null for update",
+    "select head::text,epoch,policy_version,rotation_pending::text from hulog.spaces where id=$1 and kind='shared' and trashed_at is null and archived_at is null for update",
     [space],
   )
   if (!row) deny(404)
@@ -23,7 +23,7 @@ async function shared(q: Query, space: string) {
 
 async function membership(q: Query, space: string, user: string) {
   const [row] = await q(
-    `select m.id,m.role from hulog.memberships m join hulog.spaces s on s.id=m.space where m.space=$1 and m.user_id=$2 and m.left_seq is null and s.kind='shared' and s.trashed_at is null`,
+    `select m.id,m.role from hulog.memberships m join hulog.spaces s on s.id=m.space where m.space=$1 and m.user_id=$2 and m.left_seq is null and s.kind='shared' and s.trashed_at is null and s.archived_at is null`,
     [space, user],
   )
   return row
@@ -222,6 +222,9 @@ export function registerMembers(app: FastifyInstance, cfg: Config) {
       const current = await membership(q, req.params.space, auth.user)
       if (!current) deny()
       return {
+        hidden: (
+          await q('select marker from hulog.tombstones where space=$1', [req.params.space])
+        ).map((r) => r.marker),
         devices: await directory(q, req.params.space),
         former: await q(
           'select id,user_id as "userId",role,color_slot as "colorSlot",joined_seq::text as "joinedSeq",left_seq::text as "leftSeq" from hulog.memberships where space=$1 and left_seq is not null order by left_seq,id',

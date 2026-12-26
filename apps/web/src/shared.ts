@@ -36,7 +36,7 @@ type Draft = {
   personal: number
   rejected?: boolean
 }
-type Directory = { items: Member[]; former: Member[]; devices: Target[] }
+type Directory = { hidden?: string[]; items: Member[]; former: Member[]; devices: Target[] }
 export const manage = (role: string) => role === 'owner' || role === 'admin'
 export const accessLabel = (m?: { leftSeq: string | null }) =>
   !m ? 'PENDING' : m.leftSeq != null ? 'FORMER' : 'FULL_HISTORY'
@@ -255,6 +255,9 @@ export function shared(active: Unlocked) {
       }
     }
     const ledger = project(events, members)
+    const hidden = new Set(dir.hidden)
+    ledger.jars = ledger.jars.filter((j) => !hidden.has(j.id))
+    ledger.activity = ledger.activity.filter((r) => !hidden.has(r.data.jar ?? ''))
     const queue = manage(s.role)
       ? await call<{ items: { id: string }[]; devices: Target[] }>(base + '/join-requests')
       : { items: [], devices: [] }

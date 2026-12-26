@@ -324,6 +324,9 @@ class SharedView {
       }
     }
     ledger = project(events, [...members, ...former]);
+    final hidden = Set.of(dir['hidden'] as List? ?? []);
+    ledger.jars.removeWhere((j) => hidden.contains(j['id']));
+    ledger.activity.removeWhere((r) => hidden.contains(r['data']['jar']));
     if (manage(s['role'])) {
       final queue = await api.call('$base/join-requests');
       requests = rows(queue['items']);

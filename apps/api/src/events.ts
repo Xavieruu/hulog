@@ -9,9 +9,9 @@ const path = '/v1/spaces/:space'
 type Scope = { Params: { space: string } }
 type Auth = Awaited<ReturnType<typeof authorize>>
 
-async function access(q: Query, space: string, auth: Auth, write = false) {
+export async function access(q: Query, space: string, auth: Auth, write = false) {
   const [s] = await q(
-    `select kind,head::text,epoch,policy_version,rotation_pending::text from hulog.spaces where id=$1 and trashed_at is null${write ? ' for update' : ''}`,
+    `select kind,head::text,epoch,policy_version,rotation_pending::text from hulog.spaces where id=$1 and trashed_at is null and archived_at is null${write ? ' for update' : ''}`,
     [space],
   )
   if (!s) deny()
@@ -172,7 +172,7 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
     const auth = await authorize(req, cfg)
     return cfg.transaction(async (q) => ({
       items: await q(
-        `select s.id,s.kind,s.head::text,s.epoch,s.policy_version as "policyVersion",s.rotation_pending as rotating,m.id actor,m.role from hulog.spaces s join hulog.memberships m on m.space=s.id where m.user_id=$1 and m.left_seq is null and s.trashed_at is null order by s.id`,
+        `select s.id,s.kind,s.head::text,s.epoch,s.policy_version as "policyVersion",s.rotation_pending as rotating,m.id actor,m.role from hulog.spaces s join hulog.memberships m on m.space=s.id where m.user_id=$1 and m.left_seq is null and s.trashed_at is null and s.archived_at is null order by s.id`,
         [auth.user],
       ),
     }))
@@ -185,9 +185,10 @@ export function registerEvents(app: FastifyInstance, cfg: Config) {
       const { space, actor, kind } = req.body
       const epoch = await cfg.transaction(async (q) => {
         const [account] = await q(
-          'select personal_epoch from hulog.accounts where id=$1 for update',
+          'select personal_epoch from hulog.accounts where id=$1 and deleted_at is null for update',
           [user],
         )
+        if(!account) deny()
         const initial = kind === 'personal' ? Number(account!.personal_epoch) : 1
         await q(
           'insert into hulog.spaces(id,owner_id,owner_member,kind,epoch) values ($1,$2,$3,$4,$5)',
