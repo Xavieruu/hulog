@@ -76,6 +76,16 @@ void main() {
     expect(find.text('Hi, Ana'), findsOneWidget);
     expect(find.text('Travel'), findsNWidgets(2));
     expect(find.text('₱0'), findsNWidgets(2));
+    await t.tap(find.byTooltip('Settings'));
+    await t.pumpAndSettle();
+    await tap('Notifications');
+    await tap('Off');
+    await tap('15th and 30th');
+    expect(find.text('Save reminder'), findsOneWidget);
+    await tap('Notifications');
+    await tap('Help & About');
+    await t.pumpAndSettle();
+    expect(find.text('How do I start a jar?'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 }

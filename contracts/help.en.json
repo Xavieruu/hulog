@@ -1,0 +1,13 @@
+{
+  "How do I start a jar?": "Open Jars and add a jar. Give it a name and an optional goal. Use the gear to edit or archive it.",
+  "How do I join a shared space?": "Sign in, open an invitation and request access. A manager must approve the request and share the keys.",
+  "How do I record a transaction?": "Choose Save to, select the jar and tap Maghulog. Check the amount and jar before confirming.",
+  "How is my balance calculated?": "Your starting balance plus deposits minus withdrawals. Hulog records money you save elsewhere.",
+  "How do withdrawals work?": "Open a jar and choose Withdraw. Stay within the available balance. Shared withdrawals require a connection.",
+  "What if sync stops?": "Reconnect, unlock your account and retry sync. Keep this installation until your pending uploads are confirmed.",
+  "How do I recover my data?": "On a fresh installation, choose Restore backup and paste your encrypted guest backup and separate key. Registered recovery needs your account recovery key and an online access check.",
+  "What stays private?": "Keep recovery keys separate from exports. Hide amounts when sharing your screen. Prior downloads and free text may still identify people.",
+  "What can I export?": "Use Data & Storage for encrypted guest backups. Reports are for reading and cannot restore your jars.",
+  "Can I leave a space?": "Transfer ownership first if you are the owner. Leaving stops future access but keeps your past shared entries.",
+  "What happens after deletion?": "Archive a sole-owner space before moving it to Trash. Restore within 30 days. Account deletion keeps pseudonymous shared history. Previous downloads may remain."
+}

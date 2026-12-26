@@ -8,6 +8,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:sodium_libs/sodium_libs.dart' show SodiumInit;
 
 import 'device_keys.dart';
+import 'settings.dart';
 import 'migration.dart';
 import 'vault.dart';
 import 'spaces.dart';
@@ -462,40 +463,20 @@ class _RecoveryState extends State<Recovery> with WidgetsBindingObserver {
                                 }
                                 c.signingOut = true;
                                 try {
-                                  if (!await widget.vault.clearAccount(
-                                    c.user,
-                                  )) {
-                                    if (!context.mounted) return;
-                                    final discard = await showDialog<bool>(
-                                      context: context,
-                                      builder: (ctx) => AlertDialog(
-                                        title: const Text(
-                                          'An upload is unconfirmed',
-                                        ),
-                                        content: const Text(
-                                          'Cancel to sync first or remove the queued copy. Your guest records stay on this device.',
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () =>
-                                                Navigator.pop(ctx, false),
-                                            child: const Text('Cancel'),
-                                          ),
-                                          TextButton(
-                                            onPressed: () =>
-                                                Navigator.pop(ctx, true),
-                                            child: const Text(
-                                              'Remove copy and sign out',
+                                  if (await safeExit(
+                                        widget.vault,
+                                        c.user,
+                                        c.sodium,
+                                        (file) async =>
+                                            context.mounted &&
+                                            await showBackup(
+                                              context,
+                                              file,
+                                              pending: true,
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                    if (discard != true) return;
-                                    await widget.vault.clearAccount(
-                                      c.user,
-                                      discard: true,
-                                    );
+                                      ) !=
+                                      'LOCKED') {
+                                    return;
                                   }
                                   await storage.delete(
                                     key: 'hulog.device.${c.user}',

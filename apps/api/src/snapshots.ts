@@ -15,6 +15,8 @@ export async function daily(cfg: Config, now = new Date()) {
   const day = now.toISOString().slice(0, 10)
   const spaces = await cfg.transaction(async (q) => {
     await q('select hulog.purge_due()')
+    await q("delete from hulog.inbox where created_at<now()-interval '30 days'")
+    await q("delete from hulog.feedback where created_at<now()-interval '30 days'")
     return q('select id from hulog.spaces where trashed_at is null order by id')
   })
   for (const { id } of spaces)
@@ -44,7 +46,8 @@ export async function daily(cfg: Config, now = new Date()) {
         }
       }
       const archive = await read(q, space, head)
-      const checkpoint = JSON.parse(archive).at(-1)?.box.signature ?? null
+      const checkpoint = JSON.parse(archive).at(-1)?.box?.signature ?? null
+      if (Number(head) > 0 && !checkpoint) throw Error('Invalid manifest')
       await q('insert into hulog.snapshots values($1,$2,$3,$4,$5) on conflict do nothing', [
         space,
         day,
@@ -53,10 +56,9 @@ export async function daily(cfg: Config, now = new Date()) {
         checkpoint,
       ])
       const seen = new Map<string, string>()
-      for (const m of await q(
-        'select head::text,digest from hulog.snapshots where space=$1 and day>$2::date-30',
-        [space, day],
-      )) {
+      for (const m of await q('select head::text,digest from hulog.snapshots where space=$1', [
+        space,
+      ])) {
         const h = m.head!
         if (!seen.has(h)) seen.set(h, digest(await read(q, space, h)))
         if (seen.get(h) !== m.digest) throw Error('Invalid manifest')

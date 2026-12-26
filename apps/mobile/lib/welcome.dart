@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'settings.dart';
 import 'deposit.dart';
 import 'dashboard.dart';
 import 'models.dart' show Entry;
@@ -96,6 +99,11 @@ class _WelcomeState extends State<Welcome> {
   @override
   void initState() {
     super.initState();
+    reminderTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && page == 'home' && reminder(widget.prefs) != null) {
+        setState(() {});
+      }
+    });
     load();
   }
 
@@ -128,8 +136,10 @@ class _WelcomeState extends State<Welcome> {
     }
   }
 
+  Timer? reminderTimer;
   @override
   void dispose() {
+    reminderTimer?.cancel();
     scroll.dispose();
     vault?.close();
     name.dispose();
@@ -459,6 +469,28 @@ class _WelcomeState extends State<Welcome> {
       widget.prefs?.setBool('hidden', hidden);
     }
 
+    Future<void> preferences(bool inbox) async {
+      final open = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => Settings(
+            prefs: widget.prefs,
+            vault: vault!,
+            mode: widget.mode,
+            onTheme: widget.onTheme,
+            hidden: hidden,
+            toggle: toggleAmounts,
+            api: apiUrl,
+            inbox: inbox,
+            canSave: active.isNotEmpty && !archived,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      setState(() {});
+      if (open == true && active.isNotEmpty) await deposit(active.first);
+    }
+
     Widget cards() {
       final homeTab = tab == 'Home';
       return Column(
@@ -666,22 +698,20 @@ class _WelcomeState extends State<Welcome> {
                                         : Icons.visibility_outlined,
                                   ),
                                 ),
-                              PopupMenuButton<ThemeMode>(
-                                tooltip: 'Appearance',
-                                icon: const Icon(Icons.contrast_rounded),
-                                initialValue: widget.mode,
-                                onSelected: widget.onTheme,
-                                itemBuilder: (_) => [
-                                  for (final m in ThemeMode.values)
-                                    CheckedPopupMenuItem(
-                                      value: m,
-                                      checked: widget.mode == m,
-                                      child: Text(
-                                        m.name[0].toUpperCase() +
-                                            m.name.substring(1),
-                                      ),
-                                    ),
-                                ],
+                              IconButton(
+                                tooltip: 'Inbox',
+                                onPressed: () => preferences(true),
+                                icon: Badge(
+                                  isLabelVisible: due(widget.prefs),
+                                  child: const Icon(
+                                    Icons.notifications_none_rounded,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Settings',
+                                onPressed: () => preferences(false),
+                                icon: const Icon(Icons.settings_outlined),
                               ),
                             ],
                           ),
@@ -708,6 +738,27 @@ class _WelcomeState extends State<Welcome> {
                       const Text(
                         'Save on this device without an account',
                         textAlign: TextAlign.center,
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          if (await restoreGuest(context, vault!) && mounted) {
+                            final saved = await vault!.readProfile();
+                            final rows = await vault!.readDrafts();
+                            if (mounted) {
+                              setState(() {
+                                guest = saved;
+                                entries = rows
+                                  ..sort(
+                                    (a, b) =>
+                                        int.parse(b.recordedAt)
+                                            .compareTo(int.parse(a.recordedAt)),
+                                  );
+                                page = 'home';
+                              });
+                            }
+                          }
+                        },
+                        child: const Text('Restore backup'),
                       ),
                     ],
                     if (home && archived) ...[

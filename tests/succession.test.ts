@@ -4,6 +4,7 @@ test('succession', async () => {
   const { db, a, b, base, member, space, close } = await sandbox()
   try {
     const act = (action: string, who = a) => who.call(base + '/lifecycle', { action, member })
+    expect((await a.call('/v1/lifecycle')).json().items[0].actions[0].member).toBe(member)
     const blocked = await a.call('/v1/account/delete', { confirm: 'DELETE' })
     expect(blocked.statusCode).toBe(409)
     expect((await act('nominate')).statusCode).toBe(200)

@@ -319,7 +319,7 @@ export function registerMembers(app: FastifyInstance, cfg: Config) {
         )
         if (Number(counts?.account) >= 5 || Number(counts?.ip) >= 5) deny(429)
         const [invite] = await q(
-          `select i.id,i.space from hulog.invites i join hulog.spaces s on s.id=i.space where s.kind='shared' and s.trashed_at is null and i.code_hash=decode($1,'hex') and i.revoked_at is null and i.used_at is null and i.expires_at>clock_timestamp() for update of i`,
+          `select i.id,i.space from hulog.invites i join hulog.spaces s on s.id=i.space where s.kind='shared' and s.trashed_at is null and s.archived_at is null and i.code_hash=decode($1,'hex') and i.revoked_at is null and i.used_at is null and i.expires_at>clock_timestamp() for update of i`,
           [await hash(q, req.body.code)],
         )
         if (!invite) {

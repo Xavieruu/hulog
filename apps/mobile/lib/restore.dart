@@ -55,14 +55,17 @@ Future<Document> restore(
   Future<Document> Function(List) verifyAndReplay,
 ) async {
   final current = await live();
-  if (current['account'] != account || current['space'] != space)
+  if (current['account'] != account || current['space'] != space) {
     throw const FormatException('ACCESS');
-  if (encode(sha256.convert(bytes(archive)).bytes) != current['digest'])
+  }
+  if (encode(sha256.convert(bytes(archive)).bytes) != current['digest']) {
     throw const FormatException('BAD_DIGEST');
+  }
   final rows = jsonDecode(archive) as List;
   final staged = await verifyAndReplay([...rows, ...current['suffix']]);
-  if (staged['total'] != current['total'])
+  if (staged['total'] != current['total']) {
     throw const FormatException('BAD_TOTAL');
+  }
   return {
     'jars': [
       for (final jar in staged['jars'])
@@ -84,17 +87,20 @@ Future<void> importGuest(Sodium sodium, Vault vault, Backup file) async {
   final ids = guest.jars.map((j) => j.id).toSet();
   if (ids.length != guest.jars.length ||
       data['profile']['currency'] != 'PHP' ||
-      guest.presets.any((p) => p <= 0))
+      guest.presets.any((p) => p <= 0)) {
     throw const FormatException();
+  }
   await vault.transaction(() async {
     if (await vault.readProfile() != null ||
-        (await vault.readDrafts()).isNotEmpty)
+        (await vault.readDrafts()).isNotEmpty) {
       throw StateError('Not empty');
+    }
     for (final e in data['entries'] as List) {
       if (!ids.contains(e['jarId']) ||
           !['deposit', 'withdrawal'].contains(e['type']) ||
-          !RegExp(r'^[1-9]\d{0,10}$').hasMatch(e['amountMinor']))
+          !RegExp(r'^[1-9]\d{0,10}$').hasMatch(e['amountMinor'])) {
         throw const FormatException();
+      }
       await vault.customStatement('INSERT INTO drafts VALUES (?,?)', [
         e['id'],
         jsonEncode(e),

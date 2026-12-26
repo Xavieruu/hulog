@@ -1,4 +1,5 @@
 'use client'
+import { Settings, Restore } from './settings'
 import { Recovery, enabled } from './recovery'
 import { Dashboard, Stats, opening } from './dashboard'
 import { Deposit } from './deposit'
@@ -211,6 +212,7 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
           Get started
         </button>
         <small>Save on this device without an account</small>
+        {ctx && <Restore ctx={ctx} />}
         {accountButton}
       </main>
     )
@@ -243,11 +245,32 @@ export function Welcome({ brand, art, hidden, toggle, theme, change }: Props) {
         <div className="tools">
           {brand}
           {accountButton}
-          <select aria-label="Appearance" value={theme} onChange={(e) => change(e.target.value)}>
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
+          {ctx && (
+            <Settings
+              ctx={ctx}
+              hidden={hidden}
+              toggle={toggle}
+              save={
+                active.length
+                  ? () => {
+                      setWithdraw(false)
+                      select(active[0])
+                    }
+                  : undefined
+              }
+              appearance={
+                <select
+                  aria-label="Appearance"
+                  value={theme}
+                  onChange={(e) => change(e.target.value)}
+                >
+                  <option value="system">System</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </select>
+              }
+            />
+          )}
         </div>
         <h1 ref={heading} tabIndex={-1}>
           Hi, {guest.nickname}

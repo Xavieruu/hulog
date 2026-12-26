@@ -21,6 +21,41 @@ const roles = ['member', 'viewer', 'admin']
 const short = (id: string) => id.slice(0, 8)
 export function Spaces({ active }: { active: Unlocked }) {
   const api = shared(active)
+  type Action = { member: string; action: string; title: string }
+  type Panel = {
+    items: { id: string; actions: Action[]; eligible_at: string }[]
+    backups: { space: string; day: string }[]
+  }
+  const [controls, panel] = useState<Panel>()
+  const [inbox, bell] = useState<{ id: string; kind: string; space: string; read_at: string }[]>([])
+  async function refreshControls() {
+    panel(await api.call<Panel>('/v1/lifecycle'))
+    bell((await api.call<{ items: typeof inbox }>('/v1/inbox')).items)
+  }
+  function control(id: string, { member, action, title }: Action) {
+    return (
+      <button
+        key={action + member}
+        disabled={busy}
+        onClick={() => {
+          if (
+            confirm(
+              title +
+                '? Space ' +
+                id.slice(0, 8) +
+                (action === 'purge' ? ' will be permanently deleted. This cannot be undone.' : ''),
+            )
+          )
+            run(async () => {
+              await api.call('/v1/spaces/' + id + '/lifecycle', { member, action })
+              await refreshControls()
+            }, 'Updated')
+        }}
+      >
+        {title}
+      </button>
+    )
+  }
   const [spaces, setSpaces] = useState<Space[]>([]),
     [view, setView] = useState<View>(),
     [busy, setBusy] = useState(false)
@@ -41,7 +76,12 @@ export function Spaces({ active }: { active: Unlocked }) {
     : undefined
   const v = view,
     s = v?.s
-  async function run(action?: () => Promise<unknown>, message = '', inviteOnly = false) {
+  async function run(
+    action?: () => Promise<unknown>,
+    message = '',
+    inviteOnly = false,
+    snapshot = false,
+  ) {
     if (locked.current) return
     locked.current = true
     setBusy(true)
@@ -63,9 +103,20 @@ export function Spaces({ active }: { active: Unlocked }) {
         current.current = selected?.id ?? ''
         if (!action || code)
           setRequests((await api.call<{ items: typeof requests }>('/v1/my-requests')).items)
-        if (selected) setView(await api.read(selected))
+        if (selected) {
+          const staged = await api.read(selected, snapshot)
+          if (
+            snapshot &&
+            view?.s.id === selected.id &&
+            view.s.head === selected.head &&
+            view.s.policyVersion === selected.policyVersion &&
+            String(view.jars.map((j) => j.total)) !== String(staged.jars.map((j) => j.total))
+          )
+            throw Error('Balance mismatch')
+          if (alive.current) setView(staged)
+        }
         if (rejected) setNote('Unsent change saved as a private draft.')
-        else if (action || !message) setNote(message)
+        else if (snapshot || action || !message) setNote(message)
       })
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) setView(undefined)
@@ -127,6 +178,55 @@ export function Spaces({ active }: { active: Unlocked }) {
           <RefreshCw size={16} aria-hidden /> Refresh
         </button>
       </div>
+      <details
+        onToggle={(e) => {
+          if (e.currentTarget.open) refreshControls().catch(() => setNote('Reconnect and retry'))
+        }}
+      >
+        <summary>Inbox {inbox.some((i) => !i.read_at) ? '•' : ''} · Ownership &amp; Trash</summary>
+        {inbox.map((i) => (
+          <button
+            key={i.id}
+            disabled={!i.space}
+            onClick={() => {
+              current.current = i.space
+              run()
+            }}
+          >
+            {i.read_at ? '' : '• '}
+            {i.kind} {i.space?.slice(0, 8)}
+          </button>
+        ))}
+        {!!inbox.length && (
+          <button
+            onClick={() =>
+              run(async () => {
+                await api.call('/v1/inbox/read', { all: true })
+                await refreshControls()
+              })
+            }
+          >
+            Mark all read
+          </button>
+        )}
+        {controls?.backups.map((b) => (
+          <p key={b.space}>
+            Backup · {b.space.slice(0, 8)} · {b.day ?? 'Waiting for first backup'}
+          </p>
+        ))}
+        {controls?.items.map((i) => (
+          <section key={i.id}>
+            <h3>Space {i.id.slice(0, 8)}</h3>
+            {i.eligible_at && <p>Eligible from {new Date(i.eligible_at).toLocaleString()}</p>}
+            {i.actions.map((a) => control(i.id, a))}
+          </section>
+        ))}
+      </details>
+      {view && (
+        <button disabled={busy} onClick={() => run(undefined, 'Restored and synced', false, true)}>
+          Restore latest shared backup
+        </button>
+      )}
       {note && <p role="status">{note}</p>}
       {draft && (
         <div className="fund">
@@ -391,6 +491,12 @@ export function Spaces({ active }: { active: Unlocked }) {
                 <summary>
                   {j.name} · {formatMinor(j.total)}
                 </summary>
+                {s.role === 'owner' &&
+                  control(s.id, {
+                    member: j.id,
+                    action: 'hide',
+                    title: 'Move jar to Trash for 30 days',
+                  })}
                 {s.role !== 'viewer' && (
                   <form
                     onSubmit={(e) => {

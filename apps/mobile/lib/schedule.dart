@@ -16,8 +16,9 @@ List<DateTime> nextDates(Map<String, dynamic> r, DateTime after) {
         diff = d.difference(anchor).inDays;
     if (r['interval'] != null
         ? diff < 0 || diff % r['interval'] != 0
-        : !(r['days'] as List).any((v) => (v > last ? last : v) == d.day))
+        : !(r['days'] as List).any((v) => (v > last ? last : v) == d.day)) {
       continue;
+    }
     int hour = r['hour'], minute = r['minute'] ?? 0, offset = 0;
     if (r['quiet'] != null) {
       final from = r['quiet'][0], to = r['quiet'][1];

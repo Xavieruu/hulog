@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' show sha256;
+
 import 'crypto.dart';
 import 'device_keys.dart';
 import 'guest.dart';
@@ -141,10 +143,14 @@ class Shared {
     return s['id'];
   }
 
-  Future<SharedView> read(Json space, bool Function() alive) async {
+  Future<SharedView> read(
+    Json space,
+    bool Function() alive, [
+    bool snapshot = false,
+  ]) async {
     final view = SharedView(this, space);
     try {
-      await view.load(alive);
+      await view.load(alive, snapshot);
       return view;
     } catch (_) {
       view.dispose();
@@ -262,7 +268,7 @@ class SharedView {
     }
   }
 
-  Future<void> load(bool Function() alive) async {
+  Future<void> load(bool Function() alive, bool snapshot) async {
     if (s['rotating'] == true && s['role'] == 'owner') {
       try {
         await rotate(c, s['id'], alive);
@@ -285,9 +291,32 @@ class SharedView {
     devices = rows(dir['devices']);
     await unlock();
 
+    List prefix = [];
+    if (snapshot) {
+      final path = '$base/snapshots';
+      final latest = rows((await api.call(path))['items']).firstOrNull;
+      if (latest == null) {
+        throw StateError('No backup');
+      }
+      final b = await api.call('$path/${latest['day']}');
+      if (b['account'] != c.user ||
+          b['space'] != s['id'] ||
+          b['currentHead'] != s['head'] ||
+          encode(sha256.convert(bytes(b['archive'])).bytes) !=
+              latest['digest']) {
+        throw StateError('Invalid backup');
+      }
+      prefix = jsonDecode(b['archive']);
+      if (prefix.length != int.parse(latest['head']) ||
+          prefix.length > int.parse(s['head'])) {
+        throw StateError('Invalid backup');
+      }
+    }
     while (head < int.parse(s['head'])) {
       if (!alive()) throw StateError('Locked');
-      final page = await api.call('$base/events?after=$head');
+      final Json page = head == 0 && prefix.isNotEmpty
+          ? {'items': prefix}
+          : await api.call('$base/events?after=$head');
       if (page['items'].isEmpty) throw StateError('Missing history');
       for (final r in page['items']) {
         final b = decodeEnvelope(r['box']);
@@ -321,6 +350,14 @@ class SharedView {
           'seq': ++head,
           'data': opened.value!.payload,
         });
+      }
+    }
+    if (snapshot) {
+      final live = (await api.list()).firstWhere((i) => i['id'] == s['id']);
+      if (live['actor'] != s['actor'] ||
+          live['head'] != s['head'] ||
+          live['policyVersion'] != s['policyVersion']) {
+        throw StateError('Access changed');
       }
     }
     ledger = project(events, [...members, ...former]);

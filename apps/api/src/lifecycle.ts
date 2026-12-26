@@ -14,16 +14,49 @@ const actions = [
   'hide',
   'unhide',
 ]
+function options(r: Record<string, string>) {
+  const actions: { action: string; member: string; title: string }[] = []
+  const add = (action: string, title: string, member = r.actor!) =>
+    actions.push({ action, title, member })
+  if (r.role !== 'owner') add('accept', 'Accept ownership')
+  else if (r.trashed_at) {
+    add('restore', 'Restore space')
+    add('purge', 'Permanently delete space')
+  } else if (r.archived_at) {
+    add('restore', 'Reopen space')
+    add('trash', 'Move to Trash for 30 days')
+  } else {
+    if (Number(r.members) === 1) add('archive', 'Archive space')
+    if (r.nominee) add('cancel', 'Cancel ownership offer')
+    else
+      for (const id of r.admins as unknown as string[]) {
+        add('transfer', 'Offer ownership to ' + id.slice(0, 8), id)
+        add('nominate', 'Nominate ' + id.slice(0, 8) + ' with a 7-day delay', id)
+      }
+    for (const id of r.hidden as unknown as string[])
+      add('unhide', 'Restore jar ' + id.slice(0, 8), id)
+  }
+  return { ...r, actions }
+}
 export function registerLifecycle(app: FastifyInstance, cfg: Config) {
   app.get('/v1/lifecycle', async (req) => {
     const { user } = await authorize(req, cfg)
     return cfg.transaction(async (q) => ({
-      items: await q(
-        `select s.id,s.archived_at,s.trashed_at,s.purge_at,m.role,m.id actor,t.nominee,t.eligible_at
-   from hulog.spaces s join hulog.memberships m on m.space=s.id left join hulog.successions t on t.space=s.id
-   where m.user_id=$1 and m.left_seq is null and s.kind='shared' and (s.owner_id=$1 or t.nominee=m.id) order by s.id`,
+      backups: await q(
+        `select m.space,max(b.day)::text as day from hulog.memberships m join hulog.spaces s on s.id=m.space left join hulog.snapshots b on b.space=m.space where m.user_id=$1 and m.left_seq is null and s.trashed_at is null group by m.space`,
         [user],
       ),
+      items: (
+        await q(
+          `select s.id,s.archived_at,s.trashed_at,s.purge_at,m.role,m.id actor,t.nominee,t.eligible_at,
+   (select count(*)::int from hulog.memberships a where a.space=s.id and a.left_seq is null) as members,
+   array(select a.id from hulog.memberships a where a.space=s.id and a.role='admin' and a.left_seq is null) as admins,
+   array(select marker from hulog.tombstones d where d.space=s.id and deleted_at>now()-interval '30 days') as hidden
+   from hulog.spaces s join hulog.memberships m on m.space=s.id left join hulog.successions t on t.space=s.id
+   where m.user_id=$1 and m.left_seq is null and s.kind='shared' and (s.owner_id=$1 or t.nominee=m.id) order by s.id`,
+          [user],
+        )
+      ).map(options),
     }))
   })
   app.post<{ Params: { space: string }; Body: { action: string; member: string } }>(

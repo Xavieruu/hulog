@@ -371,3 +371,32 @@
   justify-content: space-between;
   gap: 0.3rem;
 }
+
+.personal dialog {
+  text-align: left;
+  background: var(--bg) !important;
+  font: inherit;
+}
+.personal dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.personal dialog details {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.5rem;
+}
+.personal dialog summary,
+.welcome summary {
+  cursor: pointer;
+  padding: 1rem 0;
+  font-weight: 600;
+}
+.personal dialog form,
+.welcome details form {
+  display: grid;
+  gap: 0.75rem;
+}
+.personal dialog input:not([type='checkbox']),
+.personal dialog textarea,
+.welcome details textarea {
+  width: 100%;
+}

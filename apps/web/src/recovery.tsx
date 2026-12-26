@@ -1,4 +1,5 @@
 'use client'
+import { safeExit, download } from './settings'
 import { Migration, type Source } from './migration'
 import { Spaces } from './spaces'
 import { useEffect, useState } from 'react'
@@ -6,7 +7,6 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import {
   ApiError,
   Client,
-  clearAccount,
   createCode,
   createSecrets,
   rotateSecrets,
@@ -197,15 +197,22 @@ export function Recovery({ back, ...source }: { back: () => void } & Source) {
             onClick={() =>
               run(async () => {
                 await navigator.locks.request('hulog-sync', async () => {
-                  if (!(await clearAccount(client.user))) {
-                    if (
-                      !window.confirm(
-                        'An upload is unconfirmed. Cancel to sync first, or OK to remove the queued copy and sign out. Your guest records stay on this device.',
+                  if (
+                    (await safeExit(client.user, async (file) => {
+                      if (
+                        !window.confirm(
+                          'An upload is pending. Cancel to sync first, or export the encrypted queue for manual recovery.',
+                        )
                       )
-                    )
-                      return
-                    await clearAccount(client.user, true)
-                  }
+                        return false
+                      download(file.data, 'hulog-pending.txt')
+                      window.prompt('Store this separate recovery key securely.', file.key)
+                      return window.confirm(
+                        'Have you saved the file and key? Signing out removes this device’s account copy.',
+                      )
+                    })) !== 'LOCKED'
+                  )
+                    return
                   lock()
                   const { error } = await auth!.auth.signOut({ scope: 'local' })
                   if (error) throw error

@@ -65,10 +65,11 @@ class Vault extends GeneratedDatabase {
   Future<void> _createProfile() => customStatement(
     'CREATE TABLE profile(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)',
   );
+  Future<void> _createLog() => customStatement(
+    'CREATE TABLE IF NOT EXISTS account_sync(scope TEXT PRIMARY KEY, body TEXT NOT NULL)',
+  );
   Future<Map<String, dynamic>> loadLog(String scope) async {
-    await customStatement(
-      'CREATE TABLE IF NOT EXISTS account_sync(scope TEXT PRIMARY KEY, body TEXT NOT NULL)',
-    );
+    await _createLog();
     final row = await customSelect(
       'SELECT body FROM account_sync WHERE scope=?',
       variables: [Variable.withString(scope)],
@@ -76,6 +77,22 @@ class Vault extends GeneratedDatabase {
     return row == null
         ? {'rows': [], 'pending': null}
         : jsonDecode(row.read<String>('body'));
+  }
+
+  Future<List<Map<String, dynamic>>> pendingLogs(String user) async {
+    await loadLog('$user/');
+    final rows = await customSelect(
+      'SELECT scope,body FROM account_sync WHERE instr(scope,?)=1',
+      variables: [Variable.withString('$user/')],
+    ).get();
+    return [
+      for (final row in rows)
+        if (jsonDecode(row.read<String>('body'))['pending'] != null)
+          {
+            'scope': row.read<String>('scope'),
+            'state': jsonDecode(row.read<String>('body')),
+          },
+    ];
   }
 
   Future<bool> clearAccount(String user, {bool discard = false}) =>
@@ -97,11 +114,14 @@ class Vault extends GeneratedDatabase {
         );
         return true;
       });
-  Future<void> saveLog(String scope, Map<String, dynamic> state) =>
-      customStatement('INSERT OR REPLACE INTO account_sync VALUES (?,?)', [
-        scope,
-        jsonEncode(state),
-      ]);
+  Future<void> saveLog(String scope, Map<String, dynamic> state) async {
+    await _createLog();
+    await customStatement('INSERT OR REPLACE INTO account_sync VALUES (?,?)', [
+      scope,
+      jsonEncode(state),
+    ]);
+  }
+
   Future<Guest?> readProfile() async {
     final row = await customSelect('SELECT body FROM profile')
         .getSingleOrNull();

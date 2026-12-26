@@ -29,6 +29,35 @@ class _SpacesState extends State<Spaces> {
   late final Timer timer;
   List<Json> spaces = [], requests = [];
   SharedView? view;
+  List<Json> controls = [], backups = [], inbox = [];
+  Future<void> refreshControls() async {
+    final panel = await api.call('/v1/lifecycle');
+    controls = rows(panel['items']);
+    backups = rows(panel['backups']);
+    inbox = rows((await api.call('/v1/inbox'))['items']);
+  }
+
+  Widget control(
+    String id,
+    String member,
+    String action,
+    String title,
+  ) => TextButton(
+    onPressed: busy
+        ? null
+        : () => confirm(
+            title,
+            'Space ${id.substring(0, 8)}. ${action == "purge" ? "This cannot be undone." : "Confirm to continue."}',
+            () async {
+              await api.call('/v1/spaces/$id/lifecycle', {
+                'action': action,
+                'member': member,
+              });
+              await refreshControls();
+            },
+          ),
+    child: Text(title),
+  );
   Json? invite;
   String? draft, selected;
   String note = '';
@@ -50,7 +79,10 @@ class _SpacesState extends State<Spaces> {
     super.dispose();
   }
 
-  Future<void> run([Future<dynamic> Function()? action]) async {
+  Future<void> run([
+    Future<dynamic> Function()? action,
+    bool snapshot = false,
+  ]) async {
     if (!alive() || api.c.sharing || busy) return;
     api.c.sharing = true;
     setState(() {
@@ -74,7 +106,19 @@ class _SpacesState extends State<Spaces> {
       selected = s?['id'];
       requests = rows((await api.call('/v1/my-requests'))['items']);
       if (s != null && alive()) {
-        final next = await api.read(s, alive);
+        final next = await api.read(s, alive, snapshot);
+        if (snapshot &&
+            view != null &&
+            view!.s['head'] == s['head'] &&
+            view!.s['policyVersion'] == s['policyVersion'] &&
+            view!.ledger.jars.map((j) => j['total']).join(',') !=
+                next.ledger.jars.map((j) => j['total']).join(',')) {
+          next.dispose();
+          throw StateError('Balance mismatch');
+        }
+        if (snapshot) {
+          note = 'Restored and synced';
+        }
         if (!alive()) {
           next.dispose();
           return;
@@ -446,6 +490,19 @@ class _SpacesState extends State<Spaces> {
           contentPadding: EdgeInsets.zero,
           title: Text(j['name']),
           subtitle: Text(formatMinor(j['total'])),
+          onLongPress: role == 'owner'
+              ? () => confirm(
+                  'Move jar to Trash?',
+                  'Restore within 30 days.',
+                  () async {
+                    await api.call('${v.base}/lifecycle', {
+                      'action': 'hide',
+                      'member': j['id'],
+                    });
+                    await refreshControls();
+                  },
+                )
+              : null,
           trailing: role == 'viewer'
               ? null
               : FilledButton(
@@ -537,11 +594,67 @@ class _SpacesState extends State<Spaces> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
+            if (view != null)
+              IconButton(
+                tooltip: 'Restore latest shared backup',
+                onPressed: () => run(null, true),
+                icon: const Icon(Icons.restore),
+              ),
             IconButton(
               tooltip: 'Refresh',
               onPressed: () => run(),
               icon: const Icon(Icons.refresh),
             ),
+          ],
+        ),
+        ExpansionTile(
+          title: const Text('Inbox · Ownership & Trash'),
+          onExpansionChanged: (open) {
+            if (open) {
+              run(refreshControls);
+            }
+          },
+          children: [
+            for (final i in inbox)
+              ListTile(
+                leading: Icon(
+                  i['read_at'] == null
+                      ? Icons.mark_email_unread_outlined
+                      : Icons.mail_outline,
+                ),
+                title: Text(i['kind']),
+                subtitle: i['space'] == null
+                    ? null
+                    : Text(i['space'].substring(0, 8)),
+                onTap: i['space'] == null
+                    ? null
+                    : () => run(() async {
+                        selected = i['space'];
+                      }),
+              ),
+            if (inbox.isNotEmpty)
+              TextButton(
+                onPressed: () => run(() async {
+                  await api.call('/v1/inbox/read', {'all': true});
+                  await refreshControls();
+                }),
+                child: const Text('Mark all read'),
+              ),
+            for (final b in backups)
+              ListTile(
+                title: Text('Backup · ${b['space'].substring(0, 8)}'),
+                subtitle: Text(b['day'] ?? 'Waiting for first backup'),
+              ),
+            for (final i in controls) ...[
+              ListTile(
+                title: Text('Space ${i['id'].substring(0, 8)}'),
+                subtitle: i['eligible_at'] == null
+                    ? null
+                    : Text('Eligible from ${i['eligible_at']}'),
+              ),
+              for (final a in i['actions'])
+                control(i['id'], a['member'], a['action'], a['title']),
+            ],
           ],
         ),
         if (busy) const LinearProgressIndicator(),

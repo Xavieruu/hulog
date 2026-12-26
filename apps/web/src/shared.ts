@@ -178,7 +178,7 @@ export function shared(active: Unlocked) {
     if (draft.rejected)
       return sodium.to_string(recover(epochKey(secrets, draft.personal), scope, draft.sealed))
   }
-  async function read(s: Space) {
+  async function read(s: Space, snapshot = false) {
     const base = '/v1/spaces/' + s.id
     if (s.rotating && s.role === 'owner') {
       await rotate(client, device, s.id, () => true)
@@ -222,10 +222,42 @@ export function shared(active: Unlocked) {
     }
     const events: Row[] = []
     const head = Number(s.head)
+    type Wire = { seq: string; role: string; user: string; box: Envelope }
+    let prefix: Wire[] = []
+    if (snapshot) {
+      const path = base + '/snapshots'
+      const [latest] = (
+        await call<{ items: { day: string; digest: string; head: string }[] }>(path)
+      ).items
+      if (!latest) throw Error('No backup')
+      const b = await call<{
+        account: string
+        space: string
+        archive: string
+        currentHead: string
+      }>(path + '/' + latest.day)
+      if (
+        b.account !== client.user ||
+        b.space !== s.id ||
+        b.currentHead !== s.head ||
+        encode(
+          new Uint8Array(
+            await crypto.subtle.digest('SHA-256', new TextEncoder().encode(b.archive)),
+          ),
+        ) !== latest.digest
+      )
+        throw Error('Invalid snapshot')
+      prefix = JSON.parse(b.archive)
+      if (prefix.length !== Number(latest.head) || prefix.length > head)
+        throw Error('Invalid snapshot')
+    }
     while (events.length < head) {
-      const page = await call<{
-        items: { seq: string; role: string; user: string; box: Envelope }[]
-      }>(base + '/events?after=' + events.length)
+      const page =
+        events.length === 0 && prefix.length
+          ? { items: prefix }
+          : await call<{
+              items: Wire[]
+            }>(base + '/events?after=' + events.length)
       if (!page.items.length) throw Error('Missing records')
       for (const row of page.items) {
         const b = row.box
@@ -258,6 +290,16 @@ export function shared(active: Unlocked) {
     const hidden = new Set(dir.hidden)
     ledger.jars = ledger.jars.filter((j) => !hidden.has(j.id))
     ledger.activity = ledger.activity.filter((r) => !hidden.has(r.data.jar ?? ''))
+    if (snapshot) {
+      const live = (await list()).find((i) => i.id === s.id)
+      if (
+        !live ||
+        live.actor !== s.actor ||
+        live.policyVersion !== s.policyVersion ||
+        live.head !== s.head
+      )
+        throw Error('Access changed')
+    }
     const queue = manage(s.role)
       ? await call<{ items: { id: string }[]; devices: Target[] }>(base + '/join-requests')
       : { items: [], devices: [] }

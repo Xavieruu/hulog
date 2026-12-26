@@ -26,6 +26,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - contracts/help.en.json
   fonts:
     - family: Inter
       fonts:
