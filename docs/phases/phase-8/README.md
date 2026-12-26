@@ -19,6 +19,21 @@ For physical debug testing, put adb on PATH and use `./tooling/journey.ps1 -Andr
 
 The Windows Flutter host and Chrome passed the local journey, including offline reload, keyboard confirmation, duplicate prevention, browser accessibility scanning and viewport overflow checks at 320, 768 and 1440 pixels. The host test uses a mock secure key store. Real Keystore, install, screen reader and background delivery checks remain open.
 
+## T32 · Beta blocked
+
+[Runbook](../../runbook.md) · [Evidence validator](../../../tooling/release.ts) · [Staging workflow](../../../.github/workflows/staging.yml)
+
+Local checks covered 77 TypeScript tests, 47 Flutter tests, the production web build and a Chrome 159.0.8154.113 journey. The Android SDK verified a v2 signature and the separate staging app ID on a local ARM64 build using a disposable test certificate and unreachable synthetic origins. That packaging check provides no physical installation or staging service evidence.
+
+Local CPU replay of 10,000 synthetic deposits across 20 members gave the same ordered state digest and a balance of 50,005,000 centavos on both runtimes. These 30-sample measurements cover ledger projection only. They exclude encryption, storage, rendering and network propagation.
+
+| Runtime | p50 | p95 | Worst |
+| --- | ---: | ---: | ---: |
+| Node 24.19.0 | 36.86 ms | 58.64 ms | 76.48 ms |
+| Flutter host on Windows | 72.62 ms | 119.63 ms | 200.04 ms |
+
+Run `corepack pnpm exec tsx tooling/benchmark.ts` at the repository root and `flutter test --no-pub test_support/benchmark.dart` from apps/mobile. Compare the printed digests. The gate rejects missing measurements, invalid counts, different states and failed checks. A synthetic passing test proves validator behavior only.
+
 ## How to verify completion
 
 Record ₱500 offline, restart Android and reconnect. Confirm one posting on web, then repeat in reverse. Revoke a third device and verify denied access. Benchmark 10,000 events per jar with 20 members against the plan’s thresholds.

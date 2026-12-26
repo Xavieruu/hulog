@@ -26,7 +26,7 @@ try {
         $env:HULOG_JOURNEY = 'true'
         Push-Location apps/mobile
         try {
-            Invoke-JourneyCommand flutter build apk --debug --no-pub --target integration_test/journey_test.dart
+            Invoke-JourneyCommand flutter build apk --debug --target integration_test/journey_test.dart
             $info = & $aapt.FullName dump badging build/app/outputs/flutter-apk/app-debug.apk
             if ($LASTEXITCODE -ne 0 -or !($info -match "^package: name='app\.hulog\.hulog\.journey'")) {
                 throw 'Refusing to install an APK without the isolated journey ID'

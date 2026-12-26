@@ -17,7 +17,9 @@ const authUrl = String.fromEnvironment('SUPABASE_URL');
 const publishable = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 const apiUrl = String.fromEnvironment('HULOG_API');
 const accountsEnabled = authUrl != '' && publishable != '' && apiUrl != '';
-const callback = 'app.hulog.hulog://auth/callback';
+const callback = String.fromEnvironment('HULOG_ENV') == 'staging'
+    ? 'app.hulog.hulog.staging://auth/callback'
+    : 'app.hulog.hulog://auth/callback';
 const storage = FlutterSecureStorage(
   aOptions: AndroidOptions(resetOnError: false),
 );

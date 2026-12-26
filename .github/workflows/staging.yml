@@ -1,0 +1,32 @@
+name: Private beta evidence
+on:
+  workflow_dispatch:
+    inputs:
+      evidence:
+        description: Sanitized staging measurements as compact JSON for this revision
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.19.0
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm exec vitest run tests/two_clients.test.ts tests/beta_gate.test.ts
+      - name: Require approved staging artifact and complete device evidence
+        env:
+          EVIDENCE: ${{ inputs.evidence }}
+          HULOG_SIGNER: ${{ vars.STAGING_SIGNER_SHA256 }}
+          HULOG_APK: ${{ vars.STAGING_APK_SHA256 }}
+        run: printf '%s' "$EVIDENCE" | node tooling/release.ts

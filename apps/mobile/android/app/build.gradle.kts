@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -6,6 +8,28 @@ plugins {
 
 val journey = providers.gradleProperty("target").orNull?.endsWith("journey_test.dart") == true ||
     providers.environmentVariable("HULOG_JOURNEY").orNull == "true"
+
+val staging = providers.environmentVariable("HULOG_STAGING").orNull == "true"
+check(!staging || !journey) { "Integration tests and staging builds must be separate" }
+
+fun signingValue(name: String): String =
+    System.getenv(name)?.takeIf { it.isNotBlank() } ?: error("Missing staging signing setting: $name")
+
+if (staging) {
+    val defines = providers.gradleProperty("dart-defines").orNull.orEmpty()
+        .split(",").filter { it.isNotEmpty() }.associate {
+            val entry = String(Base64.getDecoder().decode(it), Charsets.UTF_8)
+            entry.substringBefore("=") to entry.substringAfter("=")
+        }
+    check(defines["HULOG_ENV"] == "staging") { "Missing staging Dart configuration" }
+    for (key in listOf("SUPABASE_URL", "HULOG_API")) {
+        val approved = signingValue("STAGING_$key")
+        check(approved.startsWith("https://") && defines[key] == approved) {
+            "Unexpected staging origin: $key"
+        }
+    }
+    check(!defines["SUPABASE_PUBLISHABLE_KEY"].isNullOrBlank()) { "Missing client key" }
+}
 
 android {
     namespace = "app.hulog.hulog"
@@ -18,9 +42,16 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = if (journey) "app.hulog.hulog.journey" else "app.hulog.hulog"
-        manifestPlaceholders["appLabel"] = if (journey) "Hulog Journey" else "hulog"
+        applicationId = when {
+            journey -> "app.hulog.hulog.journey"
+            staging -> "app.hulog.hulog.staging"
+            else -> "app.hulog.hulog"
+        }
+        manifestPlaceholders["appLabel"] = when {
+            journey -> "Hulog Journey"
+            staging -> "Hulog Beta"
+            else -> "hulog"
+        }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 29
@@ -29,11 +60,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (staging) {
+            create("staging") {
+                storeFile = file(signingValue("HULOG_KEYSTORE"))
+                storePassword = signingValue("HULOG_STORE_PASSWORD")
+                keyAlias = signingValue("HULOG_KEY_ALIAS")
+                keyPassword = signingValue("HULOG_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (staging) {
+                signingConfig = signingConfigs.getByName("staging")
+            }
         }
     }
 }

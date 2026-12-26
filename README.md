@@ -18,7 +18,7 @@ Use the gear on a jar to change your default jar, edit its target or archive it.
 
 This debug build is for testing with sample data. Personal jars stay on this device. Sign-in, sync and shared spaces are disabled in this APK.
 
-**Current development** · [Phase 7](docs/phases/phase-7/README.md) adds backups, settings, reminders and shared space controls. The downloadable APK above is still the [Phase 6 build](docs/phases/phase-6/README.md).
+**Current development** · [Phase 8 verification](docs/phases/phase-8/README.md) is underway. Private beta remains blocked pending signed device evidence and [Phase 7 follow-up](docs/phases/phase-7/README.md#before-private-beta). The download above is the [Phase 6 build](docs/phases/phase-6/README.md).
 
 ## Roadmap
 
@@ -32,7 +32,7 @@ This debug build is for testing with sample data. Personal jars stay on this dev
 | [Phase 5](docs/phases/phase-5/README.md) | Withdrawals and corrections | 19–21 | Reviewed with offline withdrawals |
 | [Phase 6](docs/phases/phase-6/README.md) | Dashboards and reports | 22–24 | Locally verified |
 | [Phase 7](docs/phases/phase-7/README.md) | Data lifecycle and notifications | 25–30 | In progress · local checks passed |
-| [Phase 8](docs/phases/phase-8/README.md) | Private beta verification | 31–32 | Planned |
+| [Phase 8](docs/phases/phase-8/README.md) | Private beta verification | 31–32 | In progress · beta blocked |
 | [Release 1.1](docs/phases/v1-1/README.md) | Advanced reporting | 33–35 | Planned |
 | [Release 1.2](docs/phases/v1-2/README.md) | Savings insights and motion | 36 | Planned |
 | [Public readiness](docs/phases/public-readiness/README.md) | Production approval | 37 | Planned |
@@ -43,6 +43,7 @@ Flutter and Dart power the Android client. React and Next.js are the web stack. 
 
 ## Project references
 
+- [Beta runbook](docs/runbook.md) covers staging, device checks, release evidence and rollback.
 - [Product requirements and design](docs/superpowers/specs/2026-12-16-hulog-design.md) covers savings rules, privacy and the interface.
 - [Implementation plan](docs/superpowers/plans/2026-12-16-hulog-implementation.md) defines the architecture, task order and release checks.
 

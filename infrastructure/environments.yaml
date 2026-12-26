@@ -1,0 +1,22 @@
+development:
+  applicationId: app.hulog.hulog
+  api: loopback
+  data: synthetic
+journey:
+  applicationId: app.hulog.hulog.journey
+  api: loopback
+  data: disposable
+  releaseEligible: false
+staging:
+  applicationId: app.hulog.hulog.staging
+  callback: app.hulog.hulog.staging://auth/callback
+  githubEnvironment: staging
+  api: https
+  storage: private
+  data: synthetic
+  releaseSigning: required
+production:
+  applicationId: app.hulog.hulog
+  automaticDeployment: false
+  separateProject: required
+  approval: required
